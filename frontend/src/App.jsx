@@ -32,6 +32,7 @@ import Customers from "./pages/Customers";
 import Leads from "./pages/Leads";
 import Sales from "./pages/Sales";
 import Analytics from "./pages/Analytics";
+import ActivityLogs from "./pages/ActivityLogs";
 import SettingsPage from "./pages/Settings";
 import Notifications from "./pages/Notifications";
 import Login from "./pages/Login";
@@ -226,7 +227,7 @@ function App() {
     setSidebarOpen(false);
   }
 
-  // GET CRM DATA - RENDER BACKEND
+  // GET CRM DATA
   async function getCRMData() {
     const headers = getAuthHeaders();
 
@@ -703,6 +704,7 @@ function App() {
     { name: "Leads", icon: Target },
     { name: "Sales", icon: ShoppingCart },
     { name: "Analytics", icon: ChartNoAxesCombined },
+    { name: "Activity Logs", icon: Activity },
     { name: "Settings", icon: Settings },
   ];
 
@@ -757,6 +759,8 @@ function App() {
         return <Sales />;
       case "Analytics":
         return <Analytics />;
+      case "Activity Logs":
+        return <ActivityLogs />;
       case "Settings":
         return <SettingsPage onSettingsChange={setCompanySettings} />;
       default:
