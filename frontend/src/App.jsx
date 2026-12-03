@@ -67,7 +67,7 @@ function App() {
   const [pdfLoading, setPdfLoading] = useState(false);
 
   const [companySettings, setCompanySettings] = useState(() => {
-    const defaultSettings = {
+    const defaults = {
       adminName: "Admin",
       email: "admin@procrm360.com",
       company: "Nexora Technologies",
@@ -76,12 +76,10 @@ function App() {
     };
 
     try {
-      const savedSettings = localStorage.getItem("procrm-settings");
-      return savedSettings
-        ? { ...defaultSettings, ...JSON.parse(savedSettings) }
-        : defaultSettings;
+      const saved = localStorage.getItem("procrm-settings");
+      return saved ? { ...defaults, ...JSON.parse(saved) } : defaults;
     } catch {
-      return defaultSettings;
+      return defaults;
     }
   });
 
@@ -126,7 +124,7 @@ function App() {
     setSearchOpen(false);
   }
 
-  // AUTHORIZATION HEADERS
+  // AUTHORIZATION
   function getAuthHeaders() {
     return {
       Authorization: `Bearer ${token}`,
@@ -137,16 +135,16 @@ function App() {
   useEffect(() => {
     function loadSettings() {
       try {
-        const savedSettings = localStorage.getItem("procrm-settings");
+        const saved = localStorage.getItem("procrm-settings");
 
-        if (savedSettings) {
+        if (saved) {
           setCompanySettings((previous) => ({
             ...previous,
-            ...JSON.parse(savedSettings),
+            ...JSON.parse(saved),
           }));
         }
       } catch (error) {
-        console.error("Unable to load company settings:", error);
+        console.error("Unable to load settings:", error);
       }
     }
 
@@ -165,6 +163,7 @@ function App() {
 
     const now = new Date();
     const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+
     const activityDate = new Date(
       date.getFullYear(),
       date.getMonth(),
@@ -260,10 +259,6 @@ function App() {
       const leadData = leads.map(({ _id, __v, ...item }) => item);
       const salesData = sales.map(({ _id, __v, ...item }) => item);
 
-      const customerSheet = XLSX.utils.json_to_sheet(customerData);
-      const leadSheet = XLSX.utils.json_to_sheet(leadData);
-      const salesSheet = XLSX.utils.json_to_sheet(salesData);
-
       function autoFitColumns(sheet, data) {
         const columns = Object.keys(data[0] || {});
 
@@ -276,6 +271,10 @@ function App() {
           return { wch: Math.min(maxLength + 3, 40) };
         });
       }
+
+      const customerSheet = XLSX.utils.json_to_sheet(customerData);
+      const leadSheet = XLSX.utils.json_to_sheet(leadData);
+      const salesSheet = XLSX.utils.json_to_sheet(salesData);
 
       autoFitColumns(customerSheet, customerData);
       autoFitColumns(leadSheet, leadData);
@@ -442,10 +441,7 @@ function App() {
               date.getFullYear() === now.getFullYear()
             );
           })
-          .reduce(
-            (total, sale) => total + Number(sale.amount || 0),
-            0
-          );
+          .reduce((total, sale) => total + Number(sale.amount || 0), 0);
 
         const previousMonthDate = new Date(
           now.getFullYear(),
@@ -461,10 +457,7 @@ function App() {
               date.getFullYear() === previousMonthDate.getFullYear()
             );
           })
-          .reduce(
-            (total, sale) => total + Number(sale.amount || 0),
-            0
-          );
+          .reduce((total, sale) => total + Number(sale.amount || 0), 0);
 
         const growth =
           previousMonthSales > 0
@@ -652,21 +645,14 @@ function App() {
 
         const salesResults = sales
           .filter((item) =>
-            [
-              item.product,
-              item.customer,
-              item.status,
-              item.amount,
-            ].some((value) =>
-              String(value || "").toLowerCase().includes(query)
+            [item.product, item.customer, item.status, item.amount].some(
+              (value) => String(value || "").toLowerCase().includes(query)
             )
           )
           .map((item) => ({
             id: item._id,
             title: item.product,
-            detail: `₹${Number(item.amount || 0).toLocaleString(
-              "en-IN"
-            )} • ${item.status}`,
+            detail: `₹${Number(item.amount || 0).toLocaleString("en-IN")} • ${item.status}`,
             type: "Sale",
             page: "Sales",
           }));
@@ -753,168 +739,399 @@ function App() {
     switch (activePage) {
       case "Customers":
         return <Customers />;
+
       case "Leads":
         return <Leads />;
+
       case "Sales":
         return <Sales />;
+
       case "Analytics":
         return <Analytics />;
+
       case "Activity Logs":
         return <ActivityLogs />;
+
       case "Settings":
         return <SettingsPage onSettingsChange={setCompanySettings} />;
-      default:
+
+      default: {
+        const themes = {
+          blue: "bg-blue-100 text-blue-600 border-blue-100",
+          purple: "bg-violet-100 text-violet-600 border-violet-100",
+          green: "bg-emerald-100 text-emerald-600 border-emerald-100",
+          orange: "bg-orange-100 text-orange-600 border-orange-100",
+        };
+
         return (
-          <div className="page-content">
-            <div className="welcome-section">
-              <h1>
-                Welcome to {companySettings.company || "ProCRM 360"} 👋
-              </h1>
-              <p>
-                Manage your customers, leads and business growth
-                from one powerful platform.
-              </p>
-            </div>
+          <div className="min-h-screen w-full bg-slate-50 p-4 sm:p-6 lg:p-8">
+            <div className="mx-auto max-w-[1500px] space-y-6">
 
-            <div
-              className="dashboard-card"
-              style={{ marginBottom: 24, padding: 22 }}
-            >
-              <h3 style={{ marginTop: 0, marginBottom: 18 }}>
-                <Building2
-                  size={19}
-                  style={{ verticalAlign: "middle", marginRight: 8 }}
-                />
-                Company Information
-              </h3>
+              {/* WELCOME */}
+              <section className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-blue-700 via-blue-600 to-indigo-700 p-6 text-white shadow-lg sm:p-8">
+                <div className="relative z-10 flex flex-col justify-between gap-5 md:flex-row md:items-center">
+                  <div>
+                    <p className="mb-2 text-xs font-bold tracking-widest text-blue-100">
+                      BUSINESS OVERVIEW
+                    </p>
 
-              <div style={{ display: "grid", gap: 14 }}>
-                <div>
-                  <strong>
-                    {companySettings.company || "Company Name"}
-                  </strong>
+                    <h1 className="text-2xl font-bold sm:text-3xl">
+                      Welcome to {companySettings.company || "ProCRM 360"} 👋
+                    </h1>
+
+                    <p className="mt-3 max-w-xl text-sm leading-6 text-blue-100">
+                      Manage your customers, leads and sales activities
+                      from one centralized business platform.
+                    </p>
+
+                    <p className="mt-4 text-xs text-blue-100">
+                      {new Date().toLocaleDateString("en-IN", {
+                        weekday: "long",
+                        day: "numeric",
+                        month: "long",
+                        year: "numeric",
+                      })}
+                    </p>
+                  </div>
+
+                  <div className="flex items-center gap-3 rounded-xl border border-white/20 bg-white/10 p-4">
+                    <div className="rounded-xl bg-white/20 p-3">
+                      <LayoutDashboard size={28} />
+                    </div>
+
+                    <div>
+                      <p className="text-xs text-blue-100">YOUR WORKSPACE</p>
+                      <p className="font-semibold">ProCRM 360</p>
+                      <p className="text-xs text-blue-100">
+                        Enterprise CRM Platform
+                      </p>
+                    </div>
+                  </div>
                 </div>
 
-                {companySettings.website && (
-                  <div
-                    style={{
-                      display: "flex",
-                      alignItems: "center",
-                      gap: 9,
-                    }}
-                  >
-                    <Globe size={17} />
-                    <a
-                      href={
-                        companySettings.website.startsWith("http")
-                          ? companySettings.website
-                          : `https://${companySettings.website}`
-                      }
-                      target="_blank"
-                      rel="noreferrer"
-                    >
-                      {companySettings.website}
-                    </a>
-                  </div>
-                )}
+                <div className="pointer-events-none absolute -right-12 -top-20 h-64 w-64 rounded-full bg-white/10" />
+              </section>
 
-                {companySettings.address && (
-                  <div
-                    style={{
-                      display: "flex",
-                      alignItems: "center",
-                      gap: 9,
-                    }}
-                  >
-                    <MapPin size={17} />
-                    <span>{companySettings.address}</span>
-                  </div>
-                )}
-              </div>
-            </div>
-
-            <div className="stats-grid">
-              {stats.map((stat) => {
-                const Icon = stat.icon;
-
-                return (
-                  <div className="stat-card" key={stat.title}>
-                    <div className={`stat-icon ${stat.color}`}>
-                      <Icon size={23} />
+              {/* COMPANY INFORMATION */}
+              <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+                <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex items-center gap-3">
+                    <div className="rounded-xl bg-blue-50 p-3 text-blue-600">
+                      <Building2 size={22} />
                     </div>
-                    <p>{stat.title}</p>
-                    <h2>{stat.value}</h2>
-                    <small>{stat.description}</small>
+
+                    <div>
+                      <h2 className="text-lg font-bold text-slate-800">
+                        Company Information
+                      </h2>
+                      <p className="text-sm text-slate-500">
+                        Your registered business details
+                      </p>
+                    </div>
                   </div>
-                );
-              })}
-            </div>
 
-            <div className="dashboard-bottom">
-              <div className="dashboard-card">
-                <h3>
-                  <Activity
-                    size={18}
-                    style={{ verticalAlign: "middle", marginRight: 8 }}
-                  />
-                  Recent Activity
-                </h3>
+                  <button
+                    onClick={() => setActivePage("Settings")}
+                    className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-600 hover:border-blue-300 hover:bg-blue-50 hover:text-blue-700"
+                  >
+                    Edit Details
+                  </button>
+                </div>
 
-                {dashboardLoading ? (
-                  <p>Loading activities...</p>
-                ) : recentActivities.length === 0 ? (
-                  <p>No activities available yet.</p>
-                ) : (
-                  recentActivities.map((activity) => (
-                    <div className="activity-item" key={activity.id}>
-                      <span className={`activity-dot ${activity.color}`} />
+                <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+                  <div className="rounded-xl bg-slate-50 p-4">
+                    <div className="mb-2 flex items-center gap-2 text-slate-400">
+                      <Building2 size={17} />
+                      <span className="text-xs font-semibold uppercase">
+                        Company
+                      </span>
+                    </div>
+                    <p className="font-semibold text-slate-800">
+                      {companySettings.company || "Company Name"}
+                    </p>
+                  </div>
+
+                  <div className="rounded-xl bg-slate-50 p-4">
+                    <div className="mb-2 flex items-center gap-2 text-slate-400">
+                      <Globe size={17} />
+                      <span className="text-xs font-semibold uppercase">
+                        Website
+                      </span>
+                    </div>
+
+                    {companySettings.website ? (
+                      <a
+                        href={
+                          companySettings.website.startsWith("http")
+                            ? companySettings.website
+                            : `https://${companySettings.website}`
+                        }
+                        target="_blank"
+                        rel="noreferrer"
+                        className="break-all font-semibold text-blue-600 hover:underline"
+                      >
+                        {companySettings.website}
+                      </a>
+                    ) : (
+                      <p className="text-sm text-slate-400">Not added yet</p>
+                    )}
+                  </div>
+
+                  <div className="rounded-xl bg-slate-50 p-4">
+                    <div className="mb-2 flex items-center gap-2 text-slate-400">
+                      <MapPin size={17} />
+                      <span className="text-xs font-semibold uppercase">
+                        Location
+                      </span>
+                    </div>
+                    <p className="font-semibold text-slate-800">
+                      {companySettings.address || "Address not added"}
+                    </p>
+                  </div>
+                </div>
+              </section>
+
+              {/* STATISTICS */}
+              <section>
+                <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h2 className="text-xl font-bold text-slate-800">
+                      Business Overview
+                    </h2>
+                    <p className="mt-1 text-sm text-slate-500">
+                      Your business performance at a glance
+                    </p>
+                  </div>
+
+                  <span className="rounded-full bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700">
+                    Live CRM Data
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                  {stats.map((stat) => {
+                    const Icon = stat.icon;
+                    const theme = themes[stat.color] || themes.blue;
+
+                    return (
+                      <div
+                        key={stat.title}
+                        className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:-translate-y-1 hover:shadow-md"
+                      >
+                        <div className="flex items-start justify-between gap-3">
+                          <div>
+                            <p className="text-sm font-medium text-slate-500">
+                              {stat.title}
+                            </p>
+                            <h3 className="mt-3 break-words text-2xl font-bold text-slate-800">
+                              {stat.value}
+                            </h3>
+                          </div>
+
+                          <div className={`rounded-xl border p-3 ${theme}`}>
+                            <Icon size={23} />
+                          </div>
+                        </div>
+
+                        <div className="mt-4 border-t border-slate-100 pt-3">
+                          <p className="text-xs text-slate-500">
+                            {stat.description}
+                          </p>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </section>
+
+              {/* ACTIVITY AND QUICK ACTIONS */}
+              <section className="grid grid-cols-1 gap-6 xl:grid-cols-3">
+
+                <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm xl:col-span-2 sm:p-6">
+                  <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex items-center gap-3">
+                      <div className="rounded-xl bg-blue-50 p-3 text-blue-600">
+                        <Activity size={21} />
+                      </div>
+
                       <div>
-                        <strong>{activity.title}</strong>
-                        <p>{activity.description}</p>
-                        <p>
-                          <Clock
-                            size={11}
-                            style={{
-                              verticalAlign: "middle",
-                              marginRight: 4,
-                            }}
-                          />
-                          {getTimeLabel(activity.date)}
+                        <h2 className="text-lg font-bold text-slate-800">
+                          Recent Activity
+                        </h2>
+                        <p className="text-sm text-slate-500">
+                          Latest CRM activities
                         </p>
                       </div>
                     </div>
-                  ))
-                )}
-              </div>
 
-              <div className="dashboard-card">
-                <h3>Quick Actions</h3>
-                <div className="quick-actions">
-                  <button onClick={() => setActivePage("Customers")}>
-                    <UserPlus size={17} />
-                    Manage Customers
-                    <ArrowUpRight size={15} />
-                  </button>
-                  <button onClick={() => setActivePage("Leads")}>
-                    <Target size={17} />
-                    Manage Leads
-                    <ArrowUpRight size={15} />
-                  </button>
-                  <button onClick={() => setActivePage("Sales")}>
-                    <IndianRupee size={17} />
-                    View Sales
-                    <ArrowUpRight size={15} />
-                  </button>
-                  <button onClick={() => setActivePage("Analytics")}>
-                    <ChartNoAxesCombined size={17} />
-                    Business Analytics
-                    <ArrowUpRight size={15} />
-                  </button>
+                    <button
+                      onClick={() => setActivePage("Activity Logs")}
+                      className="text-sm font-semibold text-blue-600 hover:text-blue-800"
+                    >
+                      View All →
+                    </button>
+                  </div>
+
+                  {dashboardLoading ? (
+                    <div className="py-10 text-center text-sm text-slate-500">
+                      Loading activities...
+                    </div>
+                  ) : recentActivities.length === 0 ? (
+                    <div className="rounded-xl bg-slate-50 px-4 py-10 text-center">
+                      <Activity
+                        size={30}
+                        className="mx-auto mb-3 text-slate-300"
+                      />
+                      <p className="font-medium text-slate-600">
+                        No activities available yet
+                      </p>
+                      <p className="mt-1 text-sm text-slate-400">
+                        Your recent CRM activities will appear here.
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="space-y-1">
+                      {recentActivities.map((activity, index) => (
+                        <div
+                          key={activity.id}
+                          className="flex gap-4 rounded-xl p-3 transition hover:bg-slate-50"
+                        >
+                          <div className="flex flex-col items-center">
+                            <span
+                              className={`mt-1 h-3 w-3 rounded-full ${
+                                activity.color === "green-dot"
+                                  ? "bg-emerald-500"
+                                  : activity.color === "purple-dot"
+                                    ? "bg-violet-500"
+                                    : "bg-blue-500"
+                              }`}
+                            />
+
+                            {index !== recentActivities.length - 1 && (
+                              <span className="mt-1 min-h-8 w-px flex-1 bg-slate-200" />
+                            )}
+                          </div>
+
+                          <div className="min-w-0 flex-1 pb-3">
+                            <p className="font-semibold text-slate-800">
+                              {activity.title}
+                            </p>
+                            <p className="mt-1 break-words text-sm text-slate-500">
+                              {activity.description}
+                            </p>
+                            <p className="mt-2 flex items-center gap-1.5 text-xs text-slate-400">
+                              <Clock size={13} />
+                              {getTimeLabel(activity.date)}
+                            </p>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
-              </div>
+
+                {/* QUICK ACTIONS */}
+                <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+                  <div className="mb-5">
+                    <div className="mb-3 inline-flex rounded-xl bg-violet-50 p-3 text-violet-600">
+                      <ArrowUpRight size={21} />
+                    </div>
+
+                    <h2 className="text-lg font-bold text-slate-800">
+                      Quick Actions
+                    </h2>
+                    <p className="mt-1 text-sm text-slate-500">
+                      Quickly access your CRM modules
+                    </p>
+                  </div>
+
+                  <div className="space-y-3">
+                    <button
+                      onClick={() => setActivePage("Customers")}
+                      className="flex w-full items-center gap-3 rounded-xl border border-slate-200 p-3 text-left transition hover:border-blue-300 hover:bg-blue-50"
+                    >
+                      <span className="rounded-lg bg-blue-100 p-2 text-blue-600">
+                        <UserPlus size={19} />
+                      </span>
+                      <span className="flex-1">
+                        <span className="block text-sm font-semibold text-slate-800">
+                          Manage Customers
+                        </span>
+                        <span className="text-xs text-slate-500">
+                          Customer records
+                        </span>
+                      </span>
+                      <ArrowUpRight size={17} className="text-slate-400" />
+                    </button>
+
+                    <button
+                      onClick={() => setActivePage("Leads")}
+                      className="flex w-full items-center gap-3 rounded-xl border border-slate-200 p-3 text-left transition hover:border-violet-300 hover:bg-violet-50"
+                    >
+                      <span className="rounded-lg bg-violet-100 p-2 text-violet-600">
+                        <Target size={19} />
+                      </span>
+                      <span className="flex-1">
+                        <span className="block text-sm font-semibold text-slate-800">
+                          Manage Leads
+                        </span>
+                        <span className="text-xs text-slate-500">
+                          Track potential customers
+                        </span>
+                      </span>
+                      <ArrowUpRight size={17} className="text-slate-400" />
+                    </button>
+
+                    <button
+                      onClick={() => setActivePage("Sales")}
+                      className="flex w-full items-center gap-3 rounded-xl border border-slate-200 p-3 text-left transition hover:border-emerald-300 hover:bg-emerald-50"
+                    >
+                      <span className="rounded-lg bg-emerald-100 p-2 text-emerald-600">
+                        <IndianRupee size={19} />
+                      </span>
+                      <span className="flex-1">
+                        <span className="block text-sm font-semibold text-slate-800">
+                          View Sales
+                        </span>
+                        <span className="text-xs text-slate-500">
+                          Sales transactions
+                        </span>
+                      </span>
+                      <ArrowUpRight size={17} className="text-slate-400" />
+                    </button>
+
+                    <button
+                      onClick={() => setActivePage("Analytics")}
+                      className="flex w-full items-center gap-3 rounded-xl border border-slate-200 p-3 text-left transition hover:border-orange-300 hover:bg-orange-50"
+                    >
+                      <span className="rounded-lg bg-orange-100 p-2 text-orange-600">
+                        <ChartNoAxesCombined size={19} />
+                      </span>
+                      <span className="flex-1">
+                        <span className="block text-sm font-semibold text-slate-800">
+                          Business Analytics
+                        </span>
+                        <span className="text-xs text-slate-500">
+                          Performance reports
+                        </span>
+                      </span>
+                      <ArrowUpRight size={17} className="text-slate-400" />
+                    </button>
+                  </div>
+                </div>
+              </section>
+
+              {/* FOOTER */}
+              <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 py-4 text-xs text-slate-400">
+                <p>
+                  © {new Date().getFullYear()} ProCRM 360. All rights reserved.
+                </p>
+                <p>Enterprise CRM Platform</p>
+              </footer>
             </div>
           </div>
         );
+      }
     }
   }
 
@@ -1029,6 +1246,7 @@ function App() {
 
             <div className="global-search">
               <Search size={18} />
+
               <input
                 type="text"
                 placeholder="Search customers, leads, sales..."
@@ -1082,9 +1300,7 @@ function App() {
             <div className="notification-wrapper">
               <button
                 className="icon-button notification-bell"
-                onClick={() =>
-                  setNotificationsOpen(!notificationsOpen)
-                }
+                onClick={() => setNotificationsOpen(!notificationsOpen)}
                 title="Notifications"
               >
                 <Bell size={19} />
