@@ -12,7 +12,9 @@ import {
   Trash2,
 } from "lucide-react";
 
-const API_URL = "http://localhost:5000/api/sales";
+import API from "../api";
+
+const API_URL = `${API}/sales`;
 
 const getAuthHeaders = () => ({
   Authorization: `Bearer ${localStorage.getItem("procrm-token")}`,
@@ -330,7 +332,7 @@ function Sales() {
                       <td>
                         <select
                           className={`lead-status ${(sale.status || "pending").toLowerCase()}`}
-                          value={sale.status}
+                          value={sale.status || "Pending"}
                           onChange={(e) =>
                             updateStatus(sale._id, e.target.value)
                           }

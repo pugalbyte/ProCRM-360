@@ -9,7 +9,7 @@ import {
   PieChart,
 } from "lucide-react";
 
-const API = "http://localhost:5000/api";
+import API from "../api";
 
 const getAuthHeaders = () => ({
   Authorization: `Bearer ${localStorage.getItem("procrm-token")}`,
@@ -64,7 +64,6 @@ function Analytics() {
     loadAnalytics();
   }, []);
 
-  // Revenue calculations
   const completedSales = sales.filter(
     (sale) => sale.status === "Completed"
   );
@@ -82,7 +81,6 @@ function Analytics() {
     ? Math.round((convertedLeads / leads.length) * 100)
     : 0;
 
-  // Last 6 months
   const now = new Date();
 
   const monthlyRevenue = Array.from({ length: 6 }, (_, index) => {
@@ -120,7 +118,6 @@ function Analytics() {
     1
   );
 
-  // Sales growth
   const currentRevenue = monthlyRevenue[5].value;
   const previousRevenue = monthlyRevenue[4].value;
 
@@ -133,7 +130,6 @@ function Analytics() {
       ? 100
       : 0;
 
-  // Lead sources
   const sourceCounts = leads.reduce((result, lead) => {
     const source = lead.source || "Other";
     result[source] = (result[source] || 0) + 1;
@@ -190,7 +186,6 @@ function Analytics() {
         <span className="analytics-period">Last 6 Months</span>
       </div>
 
-      {/* Statistics */}
       <div className="lead-stats">
         <div className="lead-stat-card">
           <div className="lead-stat-icon green">
@@ -248,7 +243,6 @@ function Analytics() {
         </div>
       </div>
 
-      {/* Charts */}
       <div className="analytics-grid">
         <div className="dashboard-card analytics-chart-card">
           <div className="analytics-card-heading">
@@ -327,7 +321,6 @@ function Analytics() {
         </div>
       </div>
 
-      {/* Business Insights */}
       <div className="dashboard-card analytics-insights">
         <h3>Business Insights</h3>
 

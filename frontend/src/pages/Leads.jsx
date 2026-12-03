@@ -11,7 +11,9 @@ import {
   Users,
 } from "lucide-react";
 
-const API_URL = "http://localhost:5000/api/leads";
+import API from "../api";
+
+const API_URL = `${API}/leads`;
 
 const getAuthHeaders = () => ({
   Authorization: `Bearer ${localStorage.getItem("procrm-token")}`,
@@ -33,7 +35,6 @@ function Leads() {
     status: "New",
   });
 
-  // Load leads from MongoDB
   const fetchLeads = async () => {
     try {
       setLoading(true);
@@ -122,7 +123,6 @@ function Leads() {
     setShowForm(true);
   };
 
-  // Add or update lead
   const handleSubmit = async (e) => {
     e.preventDefault();
 
@@ -159,7 +159,6 @@ function Leads() {
     }
   };
 
-  // Delete lead
   const deleteLead = async (id) => {
     if (!window.confirm("Are you sure you want to delete this lead?")) {
       return;
@@ -185,7 +184,6 @@ function Leads() {
     }
   };
 
-  // Change lead status
   const changeStatus = async (id, status) => {
     try {
       const lead = leads.find((item) => item._id === id);
@@ -317,7 +315,7 @@ function Leads() {
                       <td>
                         <select
                           className={`lead-status ${(lead.status || "new").toLowerCase()}`}
-                          value={lead.status}
+                          value={lead.status || "New"}
                           onChange={(e) =>
                             changeStatus(lead._id, e.target.value)
                           }

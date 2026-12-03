@@ -35,12 +35,11 @@ import Analytics from "./pages/Analytics";
 import SettingsPage from "./pages/Settings";
 import Notifications from "./pages/Notifications";
 import Login from "./pages/Login";
+import API from "./api";
 
 import "./App.css";
 
 function App() {
-  // AUTHENTICATION
-
   const [token, setToken] = useState(
     () => localStorage.getItem("procrm-token") || ""
   );
@@ -54,7 +53,6 @@ function App() {
   });
 
   const [activePage, setActivePage] = useState("Dashboard");
-
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [notifications, setNotifications] = useState([]);
@@ -67,8 +65,6 @@ function App() {
   const [exportLoading, setExportLoading] = useState(false);
   const [pdfLoading, setPdfLoading] = useState(false);
 
-  // COMPANY AND ADMIN SETTINGS
-
   const [companySettings, setCompanySettings] = useState(() => {
     const defaultSettings = {
       adminName: "Admin",
@@ -80,7 +76,6 @@ function App() {
 
     try {
       const savedSettings = localStorage.getItem("procrm-settings");
-
       return savedSettings
         ? { ...defaultSettings, ...JSON.parse(savedSettings) }
         : defaultSettings;
@@ -99,12 +94,9 @@ function App() {
   const [dashboardLoading, setDashboardLoading] = useState(true);
   const [recentActivities, setRecentActivities] = useState([]);
 
-  const unreadCount = notifications.filter(
-    (item) => !item.read
-  ).length;
+  const unreadCount = notifications.filter((item) => !item.read).length;
 
   // LOGIN
-
   function handleLogin(data) {
     if (!data?.token) {
       alert("Login failed. Please try again.");
@@ -120,7 +112,6 @@ function App() {
   }
 
   // LOGOUT
-
   function handleLogout() {
     localStorage.removeItem("procrm-token");
     localStorage.removeItem("procrm-user");
@@ -128,7 +119,6 @@ function App() {
     setToken("");
     setLoggedInUser(null);
     setActivePage("Dashboard");
-
     setNotifications([]);
     setSearchQuery("");
     setSearchResults([]);
@@ -136,7 +126,6 @@ function App() {
   }
 
   // AUTHORIZATION HEADERS
-
   function getAuthHeaders() {
     return {
       Authorization: `Bearer ${token}`,
@@ -144,7 +133,6 @@ function App() {
   }
 
   // LOAD SETTINGS
-
   useEffect(() => {
     function loadSettings() {
       try {
@@ -162,31 +150,20 @@ function App() {
     }
 
     loadSettings();
-
     window.addEventListener("focus", loadSettings);
 
-    return () => {
-      window.removeEventListener("focus", loadSettings);
-    };
+    return () => window.removeEventListener("focus", loadSettings);
   }, [activePage]);
 
   // TIME LABEL
-
   function getTimeLabel(dateValue) {
     if (!dateValue) return "Recently";
 
     const date = new Date(dateValue);
-
     if (Number.isNaN(date.getTime())) return "Recently";
 
     const now = new Date();
-
-    const today = new Date(
-      now.getFullYear(),
-      now.getMonth(),
-      now.getDate()
-    );
-
+    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
     const activityDate = new Date(
       date.getFullYear(),
       date.getMonth(),
@@ -208,16 +185,11 @@ function App() {
   }
 
   // MARK NOTIFICATIONS AS READ
-
   function markNotificationRead(id) {
     setNotifications((previous) => {
-      const updated = previous.map((item) => {
-        if (!id || item.id === id) {
-          return { ...item, read: true };
-        }
-
-        return item;
-      });
+      const updated = previous.map((item) =>
+        !id || item.id === id ? { ...item, read: true } : item
+      );
 
       const readIds = updated
         .filter((item) => item.read)
@@ -233,7 +205,6 @@ function App() {
   }
 
   // NOTIFICATION NAVIGATION
-
   function handleNotificationNavigate(type) {
     const pages = {
       customer: "Customers",
@@ -247,7 +218,6 @@ function App() {
   }
 
   // SEARCH NAVIGATION
-
   function handleSearchNavigate(page) {
     setActivePage(page);
     setSearchQuery("");
@@ -256,15 +226,14 @@ function App() {
     setSidebarOpen(false);
   }
 
-  // GET CRM DATA
-
+  // GET CRM DATA - RENDER BACKEND
   async function getCRMData() {
     const headers = getAuthHeaders();
 
     const [customerRes, leadRes, salesRes] = await Promise.all([
-      fetch("http://localhost:5000/api/customers", { headers }),
-      fetch("http://localhost:5000/api/leads", { headers }),
-      fetch("http://localhost:5000/api/sales", { headers }),
+      fetch(`${API}/customers`, { headers }),
+      fetch(`${API}/leads`, { headers }),
+      fetch(`${API}/sales`, { headers }),
     ]);
 
     if (!customerRes.ok || !leadRes.ok || !salesRes.ok) {
@@ -279,26 +248,16 @@ function App() {
   }
 
   // EXCEL EXPORT
-
   async function exportCRMReport() {
     try {
       setExportLoading(true);
 
       const [customers, leads, sales] = await getCRMData();
-
       const workbook = XLSX.utils.book_new();
 
-      const customerData = customers.map(
-        ({ _id, __v, ...item }) => item
-      );
-
-      const leadData = leads.map(
-        ({ _id, __v, ...item }) => item
-      );
-
-      const salesData = sales.map(
-        ({ _id, __v, ...item }) => item
-      );
+      const customerData = customers.map(({ _id, __v, ...item }) => item);
+      const leadData = leads.map(({ _id, __v, ...item }) => item);
+      const salesData = sales.map(({ _id, __v, ...item }) => item);
 
       const customerSheet = XLSX.utils.json_to_sheet(customerData);
       const leadSheet = XLSX.utils.json_to_sheet(leadData);
@@ -313,9 +272,7 @@ function App() {
             ...data.map((row) => String(row[key] ?? "").length)
           );
 
-          return {
-            wch: Math.min(maxLength + 3, 40),
-          };
+          return { wch: Math.min(maxLength + 3, 40) };
         });
       }
 
@@ -328,7 +285,6 @@ function App() {
       XLSX.utils.book_append_sheet(workbook, salesSheet, "Sales");
 
       XLSX.writeFile(workbook, "ProCRM-360-Report.xlsx");
-
       alert("Excel report downloaded successfully!");
     } catch (error) {
       console.error("Excel Export Error:", error);
@@ -339,17 +295,14 @@ function App() {
   }
 
   // PDF EXPORT
-
   async function exportPDFReport() {
     try {
       setPdfLoading(true);
 
       const [customers, leads, sales] = await getCRMData();
-
       const doc = new jsPDF();
 
-      const companyName =
-        companySettings.company || "Nexora Technologies";
+      const companyName = companySettings.company || "Nexora Technologies";
 
       const completedSales = sales.filter(
         (sale) => sale.status === "Completed"
@@ -373,7 +326,6 @@ function App() {
 
       doc.setTextColor(40, 40, 40);
       doc.setFontSize(10);
-
       doc.text(
         `Generated: ${new Date().toLocaleDateString("en-IN")}`,
         14,
@@ -382,13 +334,11 @@ function App() {
 
       doc.setFontSize(14);
       doc.text("Business Summary", 14, 65);
-
       doc.setFontSize(11);
 
       doc.text(`Total Customers: ${customers.length}`, 14, 76);
       doc.text(`Total Leads: ${leads.length}`, 14, 85);
       doc.text(`Total Sales: ${sales.length}`, 14, 94);
-
       doc.text(
         `Completed Revenue: Rs. ${totalRevenue.toLocaleString("en-IN")}`,
         14,
@@ -405,12 +355,8 @@ function App() {
           customer.company || "",
           customer.status || "",
         ]),
-        headStyles: {
-          fillColor: [37, 99, 235],
-        },
-        styles: {
-          fontSize: 8,
-        },
+        headStyles: { fillColor: [37, 99, 235] },
+        styles: { fontSize: 8 },
       });
 
       autoTable(doc, {
@@ -422,12 +368,8 @@ function App() {
           lead.source || "",
           lead.status || "",
         ]),
-        headStyles: {
-          fillColor: [16, 140, 100],
-        },
-        styles: {
-          fontSize: 8,
-        },
+        headStyles: { fillColor: [16, 140, 100] },
+        styles: { fontSize: 8 },
       });
 
       autoTable(doc, {
@@ -439,12 +381,8 @@ function App() {
           sale.date || "",
           sale.status || "",
         ]),
-        headStyles: {
-          fillColor: [124, 58, 237],
-        },
-        styles: {
-          fontSize: 8,
-        },
+        headStyles: { fillColor: [124, 58, 237] },
+        styles: { fontSize: 8 },
       });
 
       const pageCount = doc.internal.getNumberOfPages();
@@ -453,7 +391,6 @@ function App() {
         doc.setPage(i);
         doc.setFontSize(9);
         doc.setTextColor(120, 120, 120);
-
         doc.text(
           `ProCRM 360 | Page ${i} of ${pageCount}`,
           105,
@@ -463,7 +400,6 @@ function App() {
       }
 
       doc.save("ProCRM-360-Report.pdf");
-
       alert("PDF report downloaded successfully!");
     } catch (error) {
       console.error("PDF Export Error:", error);
@@ -474,7 +410,6 @@ function App() {
   }
 
   // DASHBOARD DATA
-
   useEffect(() => {
     async function fetchDashboardData() {
       if (!token) {
@@ -501,7 +436,6 @@ function App() {
         const currentMonthSales = completedSales
           .filter((sale) => {
             const date = new Date(`${sale.date}T00:00:00`);
-
             return (
               date.getMonth() === now.getMonth() &&
               date.getFullYear() === now.getFullYear()
@@ -521,7 +455,6 @@ function App() {
         const previousMonthSales = completedSales
           .filter((sale) => {
             const date = new Date(`${sale.date}T00:00:00`);
-
             return (
               date.getMonth() === previousMonthDate.getMonth() &&
               date.getFullYear() === previousMonthDate.getFullYear()
@@ -547,8 +480,6 @@ function App() {
           sales: totalRevenue,
           growth,
         });
-
-        // RECENT ACTIVITIES
 
         const customerActivities = customers.map((customer) => ({
           id: `customer-${customer._id}`,
@@ -585,13 +516,11 @@ function App() {
           ...salesActivities,
         ];
 
-        allActivities.sort((a, b) => {
-          return new Date(b.date || 0) - new Date(a.date || 0);
-        });
+        allActivities.sort(
+          (a, b) => new Date(b.date || 0) - new Date(a.date || 0)
+        );
 
         setRecentActivities(allActivities.slice(0, 5));
-
-        // NOTIFICATIONS
 
         const savedReadIds = JSON.parse(
           localStorage.getItem("procrm-read-notifications") || "[]"
@@ -635,9 +564,9 @@ function App() {
           ...salesNotifications,
         ];
 
-        allNotifications.sort((a, b) => {
-          return new Date(b.date || 0) - new Date(a.date || 0);
-        });
+        allNotifications.sort(
+          (a, b) => new Date(b.date || 0) - new Date(a.date || 0)
+        );
 
         setNotifications(
           allNotifications.map((item) => ({
@@ -656,7 +585,6 @@ function App() {
   }, [token]);
 
   // GLOBAL SEARCH
-
   useEffect(() => {
     let cancelled = false;
 
@@ -676,9 +604,9 @@ function App() {
         const headers = getAuthHeaders();
 
         const [customerRes, leadRes, salesRes] = await Promise.all([
-          fetch("http://localhost:5000/api/customers", { headers }),
-          fetch("http://localhost:5000/api/leads", { headers }),
-          fetch("http://localhost:5000/api/sales", { headers }),
+          fetch(`${API}/customers`, { headers }),
+          fetch(`${API}/leads`, { headers }),
+          fetch(`${API}/sales`, { headers }),
         ]);
 
         if (!customerRes.ok || !leadRes.ok || !salesRes.ok) {
@@ -696,8 +624,7 @@ function App() {
         const customerResults = customers
           .filter((item) =>
             [item.name, item.email, item.company, item.phone].some(
-              (value) =>
-                String(value || "").toLowerCase().includes(query)
+              (value) => String(value || "").toLowerCase().includes(query)
             )
           )
           .map((item) => ({
@@ -711,8 +638,7 @@ function App() {
         const leadResults = leads
           .filter((item) =>
             [item.name, item.email, item.company, item.phone].some(
-              (value) =>
-                String(value || "").toLowerCase().includes(query)
+              (value) => String(value || "").toLowerCase().includes(query)
             )
           )
           .map((item) => ({
@@ -750,7 +676,6 @@ function App() {
             ...leadResults,
             ...salesResults,
           ]);
-
           setSearchOpen(true);
         }
       } catch (error) {
@@ -760,9 +685,7 @@ function App() {
           setSearchOpen(true);
         }
       } finally {
-        if (!cancelled) {
-          setSearchLoading(false);
-        }
+        if (!cancelled) setSearchLoading(false);
       }
     }
 
@@ -774,7 +697,6 @@ function App() {
   }, [searchQuery, token]);
 
   // SIDEBAR MENU
-
   const menuItems = [
     { name: "Dashboard", icon: LayoutDashboard },
     { name: "Customers", icon: Users },
@@ -785,7 +707,6 @@ function App() {
   ];
 
   // DASHBOARD STATS
-
   const stats = [
     {
       title: "Total Customers",
@@ -826,28 +747,18 @@ function App() {
   ];
 
   // PAGE RENDER
-
   function renderPage() {
     switch (activePage) {
       case "Customers":
         return <Customers />;
-
       case "Leads":
         return <Leads />;
-
       case "Sales":
         return <Sales />;
-
       case "Analytics":
         return <Analytics />;
-
       case "Settings":
-        return (
-          <SettingsPage
-            onSettingsChange={setCompanySettings}
-          />
-        );
-
+        return <SettingsPage onSettingsChange={setCompanySettings} />;
       default:
         return (
           <div className="page-content">
@@ -855,7 +766,6 @@ function App() {
               <h1>
                 Welcome to {companySettings.company || "ProCRM 360"} 👋
               </h1>
-
               <p>
                 Manage your customers, leads and business growth
                 from one powerful platform.
@@ -869,10 +779,7 @@ function App() {
               <h3 style={{ marginTop: 0, marginBottom: 18 }}>
                 <Building2
                   size={19}
-                  style={{
-                    verticalAlign: "middle",
-                    marginRight: 8,
-                  }}
+                  style={{ verticalAlign: "middle", marginRight: 8 }}
                 />
                 Company Information
               </h3>
@@ -893,7 +800,6 @@ function App() {
                     }}
                   >
                     <Globe size={17} />
-
                     <a
                       href={
                         companySettings.website.startsWith("http")
@@ -932,7 +838,6 @@ function App() {
                     <div className={`stat-icon ${stat.color}`}>
                       <Icon size={23} />
                     </div>
-
                     <p>{stat.title}</p>
                     <h2>{stat.value}</h2>
                     <small>{stat.description}</small>
@@ -946,10 +851,7 @@ function App() {
                 <h3>
                   <Activity
                     size={18}
-                    style={{
-                      verticalAlign: "middle",
-                      marginRight: 8,
-                    }}
+                    style={{ verticalAlign: "middle", marginRight: 8 }}
                   />
                   Recent Activity
                 </h3>
@@ -961,14 +863,10 @@ function App() {
                 ) : (
                   recentActivities.map((activity) => (
                     <div className="activity-item" key={activity.id}>
-                      <span
-                        className={`activity-dot ${activity.color}`}
-                      />
-
+                      <span className={`activity-dot ${activity.color}`} />
                       <div>
                         <strong>{activity.title}</strong>
                         <p>{activity.description}</p>
-
                         <p>
                           <Clock
                             size={11}
@@ -987,26 +885,22 @@ function App() {
 
               <div className="dashboard-card">
                 <h3>Quick Actions</h3>
-
                 <div className="quick-actions">
                   <button onClick={() => setActivePage("Customers")}>
                     <UserPlus size={17} />
                     Manage Customers
                     <ArrowUpRight size={15} />
                   </button>
-
                   <button onClick={() => setActivePage("Leads")}>
                     <Target size={17} />
                     Manage Leads
                     <ArrowUpRight size={15} />
                   </button>
-
                   <button onClick={() => setActivePage("Sales")}>
                     <IndianRupee size={17} />
                     View Sales
                     <ArrowUpRight size={15} />
                   </button>
-
                   <button onClick={() => setActivePage("Analytics")}>
                     <ChartNoAxesCombined size={17} />
                     Business Analytics
@@ -1021,14 +915,11 @@ function App() {
   }
 
   // LOGIN SCREEN
-
   if (!token) {
     return <Login onLogin={handleLogin} />;
   }
 
   // PROFILE DISPLAY VALUES
-  // Settings name and email take priority over login details.
-
   const profileName =
     companySettings.adminName?.trim() ||
     loggedInUser?.name ||
@@ -1042,7 +933,6 @@ function App() {
   const profileInitial = profileName.charAt(0).toUpperCase();
 
   // MAIN APP
-
   return (
     <div className="app-container">
       {sidebarOpen && (
@@ -1113,8 +1003,6 @@ function App() {
           </div>
 
           <div className="topbar-right">
-            {/* EXCEL EXPORT */}
-
             <button
               className="export-button"
               onClick={exportCRMReport}
@@ -1124,8 +1012,6 @@ function App() {
               <Download size={17} />
               {exportLoading ? "Exporting..." : "Excel"}
             </button>
-
-            {/* PDF EXPORT */}
 
             <button
               className="export-button"
@@ -1137,11 +1023,8 @@ function App() {
               {pdfLoading ? "Generating..." : "PDF"}
             </button>
 
-            {/* GLOBAL SEARCH */}
-
             <div className="global-search">
               <Search size={18} />
-
               <input
                 type="text"
                 placeholder="Search customers, leads, sales..."
@@ -1173,22 +1056,17 @@ function App() {
                   {searchLoading ? (
                     <p className="search-message">Searching...</p>
                   ) : searchResults.length === 0 ? (
-                    <p className="search-message">
-                      No results found
-                    </p>
+                    <p className="search-message">No results found</p>
                   ) : (
                     searchResults.map((item) => (
                       <button
                         key={`${item.type}-${item.id}`}
-                        onClick={() =>
-                          handleSearchNavigate(item.page)
-                        }
+                        onClick={() => handleSearchNavigate(item.page)}
                       >
                         <div>
                           <strong>{item.title}</strong>
                           <small>{item.detail}</small>
                         </div>
-
                         <span>{item.type}</span>
                       </button>
                     ))
@@ -1196,8 +1074,6 @@ function App() {
                 </div>
               )}
             </div>
-
-            {/* NOTIFICATIONS */}
 
             <div className="notification-wrapper">
               <button
@@ -1208,7 +1084,6 @@ function App() {
                 title="Notifications"
               >
                 <Bell size={19} />
-
                 {unreadCount > 0 && (
                   <span className="notification-count">
                     {unreadCount > 99 ? "99+" : unreadCount}
@@ -1226,20 +1101,13 @@ function App() {
               )}
             </div>
 
-            {/* UPDATED PROFILE */}
-
             <div className="profile">
-              <div className="profile-avatar">
-                {profileInitial}
-              </div>
-
+              <div className="profile-avatar">{profileInitial}</div>
               <div>
                 <strong>{profileName}</strong>
                 <small>{profileEmail}</small>
               </div>
             </div>
-
-            {/* LOGOUT */}
 
             <button
               className="export-button"

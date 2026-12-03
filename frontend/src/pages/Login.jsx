@@ -1,6 +1,7 @@
 
 import { useState } from "react";
 import { LockKeyhole, Mail, Eye, EyeOff, LogIn } from "lucide-react";
+import API from "../api";
 
 function Login({ onLogin }) {
   const [email, setEmail] = useState("admin@procrm360.com");
@@ -15,7 +16,7 @@ function Login({ onLogin }) {
     setLoading(true);
 
     try {
-      const response = await fetch("http://localhost:5000/api/auth/login", {
+      const response = await fetch(`${API}/auth/login`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",

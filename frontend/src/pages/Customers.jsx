@@ -11,7 +11,9 @@ import {
   UserPlus,
 } from "lucide-react";
 
-const API_URL = "http://localhost:5000/api/customers";
+import API from "../api";
+
+const API_URL = `${API}/customers`;
 
 const getAuthHeaders = () => ({
   Authorization: `Bearer ${localStorage.getItem("procrm-token")}`,
@@ -33,7 +35,6 @@ function Customers() {
     status: "Active",
   });
 
-  // Get customers from MongoDB
   const fetchCustomers = async () => {
     try {
       setLoading(true);
@@ -64,7 +65,6 @@ function Customers() {
     fetchCustomers();
   }, []);
 
-  // Customer statistics
   const activeCustomers = customers.filter(
     (customer) => customer.status === "Active"
   ).length;
@@ -75,7 +75,6 @@ function Customers() {
       .includes(search.toLowerCase())
   );
 
-  // Form input change
   const handleChange = (e) => {
     setFormData({
       ...formData,
@@ -83,7 +82,6 @@ function Customers() {
     });
   };
 
-  // Open add form
   const openAddForm = () => {
     setEditId(null);
 
@@ -98,7 +96,6 @@ function Customers() {
     setShowForm(true);
   };
 
-  // Open edit form
   const openEditForm = (customer) => {
     setEditId(customer._id);
 
@@ -113,13 +110,11 @@ function Customers() {
     setShowForm(true);
   };
 
-  // Close form
   const closeForm = () => {
     setShowForm(false);
     setEditId(null);
   };
 
-  // Add or update customer
   const handleSubmit = async (e) => {
     e.preventDefault();
 
@@ -155,7 +150,6 @@ function Customers() {
     }
   };
 
-  // Change status
   const handleStatusChange = async (id, newStatus) => {
     try {
       const response = await fetch(`${API_URL}/${id}`, {
@@ -178,7 +172,6 @@ function Customers() {
     }
   };
 
-  // Delete customer
   const deleteCustomer = async (id) => {
     if (!window.confirm("Are you sure you want to delete this customer?")) {
       return;
@@ -298,22 +291,16 @@ function Customers() {
                       <td>
                         <strong>{customer.name}</strong>
                       </td>
-
                       <td>{customer.company || "-"}</td>
                       <td>{customer.email}</td>
                       <td>{customer.phone || "-"}</td>
 
                       <td>
                         <select
-                          className={`customer-status ${(
-                            customer.status || "Active"
-                          ).toLowerCase()}`}
+                          className={`customer-status ${(customer.status || "Active").toLowerCase()}`}
                           value={customer.status || "Active"}
                           onChange={(e) =>
-                            handleStatusChange(
-                              customer._id,
-                              e.target.value
-                            )
+                            handleStatusChange(customer._id, e.target.value)
                           }
                         >
                           <option value="Active">Active</option>
@@ -366,9 +353,7 @@ function Customers() {
           <div className="lead-modal">
             <div className="lead-modal-header">
               <div>
-                <h2>
-                  {editId ? "Edit Customer" : "Add New Customer"}
-                </h2>
+                <h2>{editId ? "Edit Customer" : "Add New Customer"}</h2>
                 <p>Enter the customer information below.</p>
               </div>
 
