@@ -40,7 +40,11 @@ function ActivityLogs() {
       });
 
       if (!response.ok) {
-        throw new Error("Unable to load activities. Please try again.");
+        throw new Error(
+          response.status === 401
+            ? "Session expired. Please login again."
+            : "Unable to load activities. Please try again."
+        );
       }
 
       const data = await response.json();
@@ -78,6 +82,7 @@ function ActivityLogs() {
   const filteredActivities = useMemo(() => {
     return activities.filter((item) => {
       const action = String(item.action || "");
+
       const matchesFilter =
         filter === "All" ||
         action.toLowerCase() === filter.toLowerCase();
@@ -108,32 +113,17 @@ function ActivityLogs() {
     return Activity;
   };
 
-  const getStyle = (action) => {
-    if (action?.toLowerCase() === "created") {
-      return {
-        icon: "bg-emerald-100 text-emerald-700",
-        badge: "bg-emerald-50 text-emerald-700 border-emerald-200",
-      };
+  const getActionClass = (action) => {
+    switch (action?.toLowerCase()) {
+      case "created":
+        return "created";
+      case "updated":
+        return "updated";
+      case "deleted":
+        return "deleted";
+      default:
+        return "other";
     }
-
-    if (action?.toLowerCase() === "updated") {
-      return {
-        icon: "bg-blue-100 text-blue-700",
-        badge: "bg-blue-50 text-blue-700 border-blue-200",
-      };
-    }
-
-    if (action?.toLowerCase() === "deleted") {
-      return {
-        icon: "bg-red-100 text-red-700",
-        badge: "bg-red-50 text-red-700 border-red-200",
-      };
-    }
-
-    return {
-      icon: "bg-gray-100 text-gray-700",
-      badge: "bg-gray-50 text-gray-700 border-gray-200",
-    };
   };
 
   const formatDate = (date) => {
@@ -156,26 +146,28 @@ function ActivityLogs() {
 
   const getModuleLabel = (module) => {
     if (!module) return "General";
-    return String(module).charAt(0).toUpperCase() + String(module).slice(1);
+
+    return (
+      String(module).charAt(0).toUpperCase() +
+      String(module).slice(1)
+    );
   };
 
   return (
-    <div className="min-h-screen w-full bg-slate-50 p-4 sm:p-6 lg:p-8">
-      <div className="mx-auto w-full max-w-[1500px] space-y-7">
+    <div className="activity-page">
+      <div className="activity-container">
 
         {/* HEADER */}
-        <div className="flex flex-col justify-between gap-5 sm:flex-row sm:items-center">
-          <div>
-            <div className="mb-2 flex items-center gap-2 text-sm font-semibold tracking-wide text-blue-600">
+        <div className="activity-header">
+          <div className="activity-heading">
+            <div className="activity-eyebrow">
               <Activity size={17} />
               CRM MANAGEMENT
             </div>
 
-            <h1 className="text-3xl font-bold tracking-tight text-slate-800">
-              Activity Logs
-            </h1>
+            <h1>Activity Logs</h1>
 
-            <p className="mt-2 text-sm text-slate-500">
+            <p>
               Monitor and track every important action inside your CRM.
             </p>
           </div>
@@ -183,258 +175,214 @@ function ActivityLogs() {
           <button
             onClick={fetchActivities}
             disabled={loading}
-            className="flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 py-3 font-semibold text-white shadow-sm transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
+            className="activity-refresh"
           >
             <RefreshCw
               size={17}
-              className={loading ? "animate-spin" : ""}
+              className={loading ? "activity-spin" : ""}
             />
             Refresh Activities
           </button>
         </div>
 
         {/* SUMMARY CARDS */}
-        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="activity-stats">
 
-          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm transition hover:-translate-y-1 hover:shadow-md">
-            <div className="flex items-center justify-between">
-              <div className="rounded-xl bg-blue-100 p-3 text-blue-700">
+          <div className="activity-stat">
+            <div className="activity-stat-top">
+              <div className="activity-stat-icon total">
                 <Layers size={23} />
               </div>
-              <span className="text-xs font-bold tracking-wide text-blue-600">
-                ALL TIME
-              </span>
+              <span className="activity-stat-label">ALL TIME</span>
             </div>
-            <p className="mt-5 text-sm font-medium text-slate-500">
-              Total Activities
-            </p>
-            <h2 className="mt-1 text-3xl font-bold text-slate-800">
-              {activities.length}
-            </h2>
-            <p className="mt-2 text-xs text-slate-400">
-              Recorded CRM activities
-            </p>
+
+            <p>Total Activities</p>
+            <h2>{activities.length}</h2>
+            <span>Recorded CRM activities</span>
           </div>
 
-          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm transition hover:-translate-y-1 hover:shadow-md">
-            <div className="flex items-center justify-between">
-              <div className="rounded-xl bg-emerald-100 p-3 text-emerald-700">
+          <div className="activity-stat">
+            <div className="activity-stat-top">
+              <div className="activity-stat-icon created">
                 <UserPlus size={23} />
               </div>
-              <TrendingUp size={19} className="text-emerald-600" />
+              <TrendingUp size={19} className="activity-trend created" />
             </div>
-            <p className="mt-5 text-sm font-medium text-slate-500">
-              Created
-            </p>
-            <h2 className="mt-1 text-3xl font-bold text-slate-800">
-              {createdCount}
-            </h2>
-            <p className="mt-2 text-xs text-slate-400">
-              New records added
-            </p>
+
+            <p>Created</p>
+            <h2>{createdCount}</h2>
+            <span>New records added</span>
           </div>
 
-          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm transition hover:-translate-y-1 hover:shadow-md">
-            <div className="flex items-center justify-between">
-              <div className="rounded-xl bg-indigo-100 p-3 text-indigo-700">
+          <div className="activity-stat">
+            <div className="activity-stat-top">
+              <div className="activity-stat-icon updated">
                 <Pencil size={23} />
               </div>
-              <TrendingUp size={19} className="text-indigo-600" />
+              <TrendingUp size={19} className="activity-trend updated" />
             </div>
-            <p className="mt-5 text-sm font-medium text-slate-500">
-              Updated
-            </p>
-            <h2 className="mt-1 text-3xl font-bold text-slate-800">
-              {updatedCount}
-            </h2>
-            <p className="mt-2 text-xs text-slate-400">
-              Records modified
-            </p>
+
+            <p>Updated</p>
+            <h2>{updatedCount}</h2>
+            <span>Records modified</span>
           </div>
 
-          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm transition hover:-translate-y-1 hover:shadow-md">
-            <div className="flex items-center justify-between">
-              <div className="rounded-xl bg-red-100 p-3 text-red-700">
+          <div className="activity-stat">
+            <div className="activity-stat-top">
+              <div className="activity-stat-icon deleted">
                 <Trash2 size={23} />
               </div>
-              <AlertCircle size={19} className="text-red-500" />
+              <AlertCircle size={19} className="activity-trend deleted" />
             </div>
-            <p className="mt-5 text-sm font-medium text-slate-500">
-              Deleted
-            </p>
-            <h2 className="mt-1 text-3xl font-bold text-slate-800">
-              {deletedCount}
-            </h2>
-            <p className="mt-2 text-xs text-slate-400">
-              Records removed
-            </p>
+
+            <p>Deleted</p>
+            <h2>{deletedCount}</h2>
+            <span>Records removed</span>
           </div>
+
         </div>
 
         {/* RECENT ACTIVITIES */}
-        <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+        <div className="activity-main-card">
 
-          <div className="border-b border-slate-100 p-6">
-            <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-              <div>
-                <h2 className="text-xl font-bold text-slate-800">
-                  Recent Activities
-                </h2>
-                <p className="mt-1 text-sm text-slate-500">
-                  View your CRM activity history.
-                </p>
-              </div>
-
-              <div className="flex items-center gap-2 text-sm font-medium text-emerald-600">
-                <CheckCircle2 size={18} />
-                Activity tracking
-              </div>
+          <div className="activity-main-header">
+            <div>
+              <h2>Recent Activities</h2>
+              <p>View your CRM activity history.</p>
             </div>
 
-            {/* SEARCH AND FILTER */}
-            <div className="mt-6 flex flex-col gap-4 md:flex-row">
-              <div className="relative flex-1">
-                <Search
-                  size={18}
-                  className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"
-                />
-                <input
-                  type="text"
-                  placeholder="Search activity, module or user..."
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50 py-3 pl-11 pr-4 text-sm outline-none transition focus:border-blue-500 focus:bg-white"
-                />
-              </div>
-
-              <div className="relative md:w-56">
-                <Filter
-                  size={17}
-                  className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"
-                />
-                <select
-                  value={filter}
-                  onChange={(e) => setFilter(e.target.value)}
-                  className="w-full appearance-none rounded-xl border border-slate-200 bg-slate-50 py-3 pl-11 pr-4 text-sm outline-none focus:border-blue-500"
-                >
-                  <option value="All">All Activities</option>
-                  <option value="Created">Created</option>
-                  <option value="Updated">Updated</option>
-                  <option value="Deleted">Deleted</option>
-                </select>
-              </div>
+            <div className="activity-tracking">
+              <CheckCircle2 size={18} />
+              Activity tracking
             </div>
           </div>
 
+          {/* SEARCH AND FILTER */}
+          <div className="activity-search-filter">
+
+            <div className="activity-search">
+              <Search size={18} />
+              <input
+                type="text"
+                placeholder="Search activity, module or user..."
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
+            </div>
+
+            <div className="activity-filter">
+              <Filter size={17} />
+              <select
+                value={filter}
+                onChange={(e) => setFilter(e.target.value)}
+              >
+                <option value="All">All Activities</option>
+                <option value="Created">Created</option>
+                <option value="Updated">Updated</option>
+                <option value="Deleted">Deleted</option>
+              </select>
+            </div>
+
+          </div>
+
           {/* ACTIVITY CONTENT */}
-          <div className="p-6">
+          <div className="activity-content">
 
             {loading ? (
-              <div className="py-16 text-center">
-                <RefreshCw
-                  size={30}
-                  className="mx-auto animate-spin text-blue-600"
-                />
-                <p className="mt-4 text-sm text-slate-500">
-                  Loading activities...
-                </p>
+              <div className="activity-loading">
+                <RefreshCw size={30} className="activity-spin" />
+                <p>Loading activities...</p>
               </div>
             ) : error ? (
-              <div className="py-12 text-center">
-                <AlertCircle size={35} className="mx-auto text-red-500" />
-                <p className="mt-3 font-semibold text-red-600">{error}</p>
-                <button
-                  onClick={fetchActivities}
-                  className="mt-4 rounded-lg bg-blue-600 px-4 py-2 text-sm text-white hover:bg-blue-700"
-                >
+              <div className="activity-error">
+                <AlertCircle size={35} />
+                <p>{error}</p>
+                <button onClick={fetchActivities}>
                   Try Again
                 </button>
               </div>
             ) : filteredActivities.length === 0 ? (
-              <div className="py-16 text-center">
-                <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-slate-100 text-slate-400">
+              <div className="activity-empty">
+                <div className="activity-empty-icon">
                   <Activity size={30} />
                 </div>
-                <h3 className="mt-4 font-semibold text-slate-700">
-                  No activities found
-                </h3>
-                <p className="mt-2 text-sm text-slate-400">
-                  Try changing your search or filter.
-                </p>
+
+                <h3>No activities found</h3>
+                <p>Try changing your search or filter.</p>
               </div>
             ) : (
-              <div className="space-y-4">
-                {filteredActivities.map((item) => {
+              <div className="activity-log-list">
+                {filteredActivities.map((item, index) => {
                   const Icon = getIcon(item.action);
-                  const style = getStyle(item.action);
+                  const actionClass = getActionClass(item.action);
 
                   return (
                     <div
-                      key={item._id}
-                      className="flex flex-col gap-4 rounded-xl border border-slate-100 bg-white p-5 transition hover:border-blue-200 hover:bg-slate-50 sm:flex-row"
+                      key={item._id || index}
+                      className="activity-item"
                     >
-                      <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-slate-50">
-                        <span className={`flex h-12 w-12 items-center justify-center rounded-xl ${style.icon}`}>
-                          <Icon size={21} />
-                        </span>
+                      <div className={`activity-item-icon ${actionClass}`}>
+                        <Icon size={21} />
                       </div>
 
-                      <div className="min-w-0 flex-1">
-                        <div className="flex flex-col justify-between gap-2 lg:flex-row lg:items-center">
-                          <div className="flex flex-wrap items-center gap-3">
-                            <h3 className="font-bold text-slate-800">
+                      <div className="activity-item-content">
+
+                        <div className="activity-item-top">
+                          <div className="activity-item-title">
+                            <h3>
                               {getModuleLabel(item.module)} {item.action}
                             </h3>
-                            <span className={`rounded-full border px-3 py-1 text-xs font-semibold ${style.badge}`}>
+
+                            <span className={`activity-badge ${actionClass}`}>
                               {item.action || "Activity"}
                             </span>
                           </div>
 
-                          <span className="flex items-center gap-1 text-xs text-slate-400">
+                          <span className="activity-date">
                             <Clock size={14} />
                             {formatDate(item.createdAt)}
                           </span>
                         </div>
 
-                        <p className="mt-2 text-sm leading-6 text-slate-600">
+                        <p className="activity-description">
                           {item.description || "Activity recorded"}
                         </p>
 
-                        <div className="mt-4 flex flex-wrap items-center gap-5 text-xs text-slate-400">
-                          <span className="flex items-center gap-1.5">
+                        <div className="activity-item-meta">
+                          <span>
                             <Layers size={14} />
                             {getModuleLabel(item.module)}
                           </span>
 
-                          <span className="flex items-center gap-1.5">
+                          <span>
                             <User size={14} />
                             {item.user?.name || "CRM User"}
                           </span>
 
-                          <span className="flex items-center gap-1.5">
+                          <span>
                             <CalendarDays size={14} />
                             {item.createdAt
                               ? new Date(item.createdAt).toLocaleDateString("en-IN")
                               : "Date unavailable"}
                           </span>
                         </div>
+
                       </div>
                     </div>
                   );
                 })}
               </div>
             )}
+
           </div>
 
           {!loading && !error && (
-            <div className="border-t border-slate-100 bg-slate-50 px-6 py-4">
-              <p className="text-xs text-slate-500">
-                Showing {filteredActivities.length} of {activities.length} activities
-              </p>
+            <div className="activity-footer">
+              Showing {filteredActivities.length} of {activities.length} activities
             </div>
           )}
-        </div>
 
+        </div>
       </div>
     </div>
   );
