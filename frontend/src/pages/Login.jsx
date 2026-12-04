@@ -1,6 +1,16 @@
 
 import { useState } from "react";
-import { LockKeyhole, Mail, Eye, EyeOff, LogIn } from "lucide-react";
+import {
+  LockKeyhole,
+  Mail,
+  Eye,
+  EyeOff,
+  LogIn,
+  ChartNoAxesCombined,
+  ShieldCheck,
+  Users,
+  TrendingUp,
+} from "lucide-react";
 import API from "../api";
 
 function Login({ onLogin }) {
@@ -40,61 +50,161 @@ function Login({ onLogin }) {
 
   return (
     <div className="login-page">
-      <div className="login-card">
-        <div className="login-logo">
-          <LockKeyhole size={30} />
-        </div>
+      <div className="login-background-shape shape-one"></div>
+      <div className="login-background-shape shape-two"></div>
 
-        <h1>ProCRM 360</h1>
-        <p className="login-subtitle">Sign in to your account</p>
-
-        <form onSubmit={handleLogin}>
-          <label>Email Address</label>
-          <div className="login-input">
-            <Mail size={18} />
-            <input
-              type="email"
-              placeholder="Enter your email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              required
-            />
+      <div className="login-container">
+        <section className="login-showcase">
+          <div className="showcase-brand">
+            <div className="showcase-logo">
+              <ChartNoAxesCombined size={27} />
+            </div>
+            <span>
+              ProCRM<span className="brand-highlight">-360</span>
+            </span>
           </div>
 
-          <label>Password</label>
-          <div className="login-input">
-            <LockKeyhole size={18} />
-            <input
-              type={showPassword ? "text" : "password"}
-              placeholder="Enter your password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              required
-            />
-            <button
-              type="button"
-              className="password-toggle"
-              onClick={() => setShowPassword(!showPassword)}
-            >
-              {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
-            </button>
+          <div className="showcase-content">
+            <span className="showcase-tag">
+              SMART BUSINESS MANAGEMENT
+            </span>
+
+            <h1>
+              Manage your business.
+              <br />
+              <span>Grow without limits.</span>
+            </h1>
+
+            <p>
+              One powerful workspace to manage customers,
+              track leads, monitor sales and understand
+              your business performance.
+            </p>
+
+            <div className="showcase-features">
+              <div>
+                <span className="feature-icon">
+                  <Users size={19} />
+                </span>
+                <span>Customer Management</span>
+              </div>
+
+              <div>
+                <span className="feature-icon">
+                  <TrendingUp size={19} />
+                </span>
+                <span>Sales Performance</span>
+              </div>
+
+              <div>
+                <span className="feature-icon">
+                  <ShieldCheck size={19} />
+                </span>
+                <span>Secure Workspace</span>
+              </div>
+            </div>
           </div>
 
-          {error && <div className="login-error">{error}</div>}
+          <div className="showcase-footer">
+            © 2026 ProCRM-360. All rights reserved.
+          </div>
+        </section>
 
-          <button
-            type="submit"
-            className="login-button"
-            disabled={loading}
-          >
-            <LogIn size={18} />
-            {loading ? "Signing in..." : "Sign In"}
-          </button>
-        </form>
+        <section className="login-form-section">
+          <div className="login-card">
+            <div className="mobile-login-brand">
+              <div className="showcase-logo">
+                <ChartNoAxesCombined size={24} />
+              </div>
+              <strong>ProCRM-360</strong>
+            </div>
 
-        <p className="login-footer">
-          Secure Admin Access • ProCRM 360
-        </p>
+            <div className="login-card-icon">
+              <LockKeyhole size={25} />
+            </div>
+
+            <span className="login-welcome">WELCOME BACK</span>
+
+            <h2>Sign in to your account</h2>
+
+            <p className="login-subtitle">
+              Enter your details to access your workspace.
+            </p>
+
+            <form onSubmit={handleLogin}>
+              <label htmlFor="login-email">Email Address</label>
+
+              <div className="login-input">
+                <Mail size={19} />
+
+                <input
+                  id="login-email"
+                  type="email"
+                  placeholder="Enter your email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  autoComplete="username"
+                  required
+                />
+              </div>
+
+              <label htmlFor="login-password">Password</label>
+
+              <div className="login-input">
+                <LockKeyhole size={19} />
+
+                <input
+                  id="login-password"
+                  type={showPassword ? "text" : "password"}
+                  placeholder="Enter your password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  autoComplete="current-password"
+                  required
+                />
+
+                <button
+                  type="button"
+                  className="password-toggle"
+                  onClick={() => setShowPassword(!showPassword)}
+                  aria-label={
+                    showPassword ? "Hide password" : "Show password"
+                  }
+                >
+                  {showPassword ? (
+                    <EyeOff size={19} />
+                  ) : (
+                    <Eye size={19} />
+                  )}
+                </button>
+              </div>
+
+              {error && (
+                <div className="login-error">
+                  {error}
+                </div>
+              )}
+
+              <button
+                type="submit"
+                className="login-button"
+                disabled={loading}
+              >
+                {loading ? "Signing in..." : "Sign In"}
+                {!loading && <LogIn size={19} />}
+              </button>
+            </form>
+
+            <div className="login-security">
+              <ShieldCheck size={17} />
+              <span>Secure Admin Access</span>
+            </div>
+
+            <div className="login-card-footer">
+              Powered by ProCRM-360
+            </div>
+          </div>
+        </section>
       </div>
     </div>
   );
