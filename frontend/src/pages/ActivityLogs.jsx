@@ -15,6 +15,7 @@ import {
   User,
   Layers,
   AlertCircle,
+  ShieldCheck,
 } from "lucide-react";
 
 import API from "../api";
@@ -40,11 +41,15 @@ function ActivityLogs() {
       });
 
       if (!response.ok) {
-        throw new Error(
-          response.status === 401
-            ? "Session expired. Please login again."
-            : "Unable to load activities. Please try again."
-        );
+        if (response.status === 401) {
+          throw new Error("Session expired. Please login again.");
+        }
+
+        if (response.status === 403) {
+          throw new Error("You do not have permission to view activity logs.");
+        }
+
+        throw new Error("Unable to load activities.");
       }
 
       const data = await response.json();
@@ -81,11 +86,9 @@ function ActivityLogs() {
 
   const filteredActivities = useMemo(() => {
     return activities.filter((item) => {
-      const action = String(item.action || "");
-
       const matchesFilter =
         filter === "All" ||
-        action.toLowerCase() === filter.toLowerCase();
+        item.action?.toLowerCase() === filter.toLowerCase();
 
       const searchText = [
         item.action,
@@ -98,19 +101,24 @@ function ActivityLogs() {
         .join(" ")
         .toLowerCase();
 
-      const matchesSearch = searchText.includes(
-        search.trim().toLowerCase()
+      return (
+        matchesFilter &&
+        searchText.includes(search.trim().toLowerCase())
       );
-
-      return matchesFilter && matchesSearch;
     });
   }, [activities, filter, search]);
 
   const getIcon = (action) => {
-    if (action?.toLowerCase() === "created") return UserPlus;
-    if (action?.toLowerCase() === "updated") return Pencil;
-    if (action?.toLowerCase() === "deleted") return Trash2;
-    return Activity;
+    switch (action?.toLowerCase()) {
+      case "created":
+        return UserPlus;
+      case "updated":
+        return Pencil;
+      case "deleted":
+        return Trash2;
+      default:
+        return Activity;
+    }
   };
 
   const getActionClass = (action) => {
@@ -129,17 +137,17 @@ function ActivityLogs() {
   const formatDate = (date) => {
     if (!date) return "Date unavailable";
 
-    const parsedDate = new Date(date);
+    const parsed = new Date(date);
 
-    if (Number.isNaN(parsedDate.getTime())) {
+    if (Number.isNaN(parsed.getTime())) {
       return "Date unavailable";
     }
 
-    return parsedDate.toLocaleString("en-IN", {
-      day: "numeric",
+    return parsed.toLocaleString("en-IN", {
+      day: "2-digit",
       month: "short",
       year: "numeric",
-      hour: "numeric",
+      hour: "2-digit",
       minute: "2-digit",
     });
   };
@@ -157,18 +165,17 @@ function ActivityLogs() {
     <div className="activity-page">
       <div className="activity-container">
 
-        {/* HEADER */}
         <div className="activity-header">
           <div className="activity-heading">
             <div className="activity-eyebrow">
-              <Activity size={17} />
-              CRM MANAGEMENT
+              <ShieldCheck size={17} />
+              SECURITY & AUDIT CENTER
             </div>
 
             <h1>Activity Logs</h1>
 
             <p>
-              Monitor and track every important action inside your CRM.
+              Track user actions and monitor important CRM operations.
             </p>
           </div>
 
@@ -181,11 +188,10 @@ function ActivityLogs() {
               size={17}
               className={loading ? "activity-spin" : ""}
             />
-            Refresh Activities
+            Refresh
           </button>
         </div>
 
-        {/* SUMMARY CARDS */}
         <div className="activity-stats">
 
           <div className="activity-stat">
@@ -195,10 +201,9 @@ function ActivityLogs() {
               </div>
               <span className="activity-stat-label">ALL TIME</span>
             </div>
-
             <p>Total Activities</p>
             <h2>{activities.length}</h2>
-            <span>Recorded CRM activities</span>
+            <span>Total recorded actions</span>
           </div>
 
           <div className="activity-stat">
@@ -208,7 +213,6 @@ function ActivityLogs() {
               </div>
               <TrendingUp size={19} className="activity-trend created" />
             </div>
-
             <p>Created</p>
             <h2>{createdCount}</h2>
             <span>New records added</span>
@@ -221,7 +225,6 @@ function ActivityLogs() {
               </div>
               <TrendingUp size={19} className="activity-trend updated" />
             </div>
-
             <p>Updated</p>
             <h2>{updatedCount}</h2>
             <span>Records modified</span>
@@ -234,7 +237,6 @@ function ActivityLogs() {
               </div>
               <AlertCircle size={19} className="activity-trend deleted" />
             </div>
-
             <p>Deleted</p>
             <h2>{deletedCount}</h2>
             <span>Records removed</span>
@@ -242,29 +244,27 @@ function ActivityLogs() {
 
         </div>
 
-        {/* RECENT ACTIVITIES */}
         <div className="activity-main-card">
 
           <div className="activity-main-header">
             <div>
-              <h2>Recent Activities</h2>
-              <p>View your CRM activity history.</p>
+              <h2>Audit Trail</h2>
+              <p>Recent user activity across your CRM workspace.</p>
             </div>
 
             <div className="activity-tracking">
               <CheckCircle2 size={18} />
-              Activity tracking
+              Tracking active
             </div>
           </div>
 
-          {/* SEARCH AND FILTER */}
           <div className="activity-search-filter">
 
             <div className="activity-search">
               <Search size={18} />
               <input
                 type="text"
-                placeholder="Search activity, module or user..."
+                placeholder="Search user, action or module..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
               />
@@ -285,30 +285,29 @@ function ActivityLogs() {
 
           </div>
 
-          {/* ACTIVITY CONTENT */}
           <div className="activity-content">
 
             {loading ? (
               <div className="activity-loading">
                 <RefreshCw size={30} className="activity-spin" />
-                <p>Loading activities...</p>
+                <p>Loading audit records...</p>
               </div>
             ) : error ? (
               <div className="activity-error">
                 <AlertCircle size={35} />
                 <p>{error}</p>
-                <button onClick={fetchActivities}>
-                  Try Again
-                </button>
+                <button onClick={fetchActivities}>Try Again</button>
               </div>
             ) : filteredActivities.length === 0 ? (
               <div className="activity-empty">
                 <div className="activity-empty-icon">
                   <Activity size={30} />
                 </div>
-
                 <h3>No activities found</h3>
-                <p>Try changing your search or filter.</p>
+                <p>
+                  Activities will appear here when CRM records are created,
+                  updated or deleted.
+                </p>
               </div>
             ) : (
               <div className="activity-log-list">
@@ -330,7 +329,8 @@ function ActivityLogs() {
                         <div className="activity-item-top">
                           <div className="activity-item-title">
                             <h3>
-                              {getModuleLabel(item.module)} {item.action}
+                              {getModuleLabel(item.module)}{" "}
+                              {item.action || "Activity"}
                             </h3>
 
                             <span className={`activity-badge ${actionClass}`}>
@@ -378,7 +378,7 @@ function ActivityLogs() {
 
           {!loading && !error && (
             <div className="activity-footer">
-              Showing {filteredActivities.length} of {activities.length} activities
+              Showing {filteredActivities.length} of {activities.length} records
             </div>
           )}
 

@@ -25,7 +25,7 @@ import {
   TrendingUp,
   IndianRupee,
   UserPlus,
-  ArrowUpRight,
+  Mail,
 } from "lucide-react";
 
 import Customers from "./pages/Customers";
@@ -33,20 +33,61 @@ import Leads from "./pages/Leads";
 import Sales from "./pages/Sales";
 import Analytics from "./pages/Analytics";
 import ActivityLogs from "./pages/ActivityLogs";
+import EmailLogs from "./pages/EmailLogs";
 import SettingsPage from "./pages/Settings";
 import Notifications from "./pages/Notifications";
+import UsersPage from "./pages/Users";
 import Login from "./pages/Login";
 import API from "./api";
 import "./App.css";
 
+// ROLE-BASED MENU
 const menuItems = [
-  { name: "Dashboard", icon: LayoutDashboard },
-  { name: "Customers", icon: Users },
-  { name: "Leads", icon: Target },
-  { name: "Sales", icon: ShoppingCart },
-  { name: "Analytics", icon: ChartNoAxesCombined },
-  { name: "Activity Logs", icon: Activity },
-  { name: "Settings", icon: Settings },
+  {
+    name: "Dashboard",
+    icon: LayoutDashboard,
+    roles: ["admin", "manager", "employee"],
+  },
+  {
+    name: "Customers",
+    icon: Users,
+    roles: ["admin", "manager"],
+  },
+  {
+    name: "Leads",
+    icon: Target,
+    roles: ["admin", "manager", "employee"],
+  },
+  {
+    name: "Sales",
+    icon: ShoppingCart,
+    roles: ["admin", "manager"],
+  },
+  {
+    name: "Analytics",
+    icon: ChartNoAxesCombined,
+    roles: ["admin", "manager"],
+  },
+  {
+    name: "Activity Logs",
+    icon: Activity,
+    roles: ["admin", "manager"],
+  },
+  {
+    name: "Email Logs",
+    icon: Mail,
+    roles: ["admin", "manager"],
+  },
+  {
+    name: "User Management",
+    icon: UserPlus,
+    roles: ["admin"],
+  },
+  {
+    name: "Settings",
+    icon: Settings,
+    roles: ["admin", "manager", "employee"],
+  },
 ];
 
 const getAuthHeaders = () => ({
@@ -85,10 +126,10 @@ function App() {
   const [customers, setCustomers] = useState([]);
   const [leads, setLeads] = useState([]);
   const [sales, setSales] = useState([]);
+
   const [loading, setLoading] = useState(true);
   const [exporting, setExporting] = useState("");
 
-  // SETTINGS
   const [companySettings, setCompanySettings] = useState(() => {
     try {
       const saved =
@@ -104,16 +145,11 @@ function App() {
           savedUser.username ||
           savedUser.email?.split("@")[0] ||
           "Admin",
-
         email: saved.email || savedUser.email || "",
         phone: saved.phone || "",
-        company:
-          saved.company ||
-          saved.companyName ||
-          "ProCRM 360",
+        company: saved.company || saved.companyName || "ProCRM 360",
         website: saved.website || "",
         address: saved.address || saved.location || "",
-
         emailNotifications: saved.emailNotifications ?? true,
         salesNotifications: saved.salesNotifications ?? true,
         leadNotifications: saved.leadNotifications ?? true,
@@ -145,25 +181,25 @@ function App() {
     }
   });
 
-  // DISPLAY NAME
+  // NORMALIZE ROLE
+  const normalizedRole = String(user?.role || "")
+    .trim()
+    .toLowerCase();
+
+  const hasAccess = (roles) => roles.includes(normalizedRole);
+
+  // USER DETAILS
   const displayName =
-    companySettings.adminName ||
     user?.name ||
     user?.username ||
     user?.email?.split("@")[0] ||
+    companySettings.adminName ||
     "User";
 
   const firstName = displayName.split(" ")[0];
 
-  const companyName =
-    companySettings.company ||
-    companySettings.companyName ||
-    "ProCRM 360";
-
-  const companyLocation =
-    companySettings.address ||
-    companySettings.location ||
-    "Your Workspace";
+  const companyName = companySettings.company || "ProCRM 360";
+  const companyLocation = companySettings.address || "Your Workspace";
 
   const unreadCount = notifications.filter(
     (item) => !item.read
@@ -176,36 +212,73 @@ function App() {
       maximumFractionDigits: 0,
     }).format(Number(amount) || 0);
 
+  // ALLOWED PAGES
+  const allowedPages = useMemo(
+    () =>
+      menuItems
+        .filter((item) => hasAccess(item.roles))
+        .map((item) => item.name),
+    [normalizedRole]
+  );
+
+  // RESET UNAUTHORIZED PAGE
+  useEffect(() => {
+    if (token && !allowedPages.includes(activePage)) {
+      setActivePage("Dashboard");
+    }
+  }, [token, allowedPages, activePage]);
+
   // FETCH CRM DATA
   const fetchCRMData = async () => {
     setLoading(true);
 
     try {
       const headers = getAuthHeaders();
+      const requests = [];
 
-      const [customerRes, leadRes, salesRes] = await Promise.all([
-        fetch(`${API}/customers`, { headers }),
-        fetch(`${API}/leads`, { headers }),
-        fetch(`${API}/sales`, { headers }),
-      ]);
+      if (hasAccess(["admin", "manager"])) {
+        requests.push(
+          fetch(`${API}/customers`, { headers }).then(async (res) => ({
+            type: "customers",
+            ok: res.ok,
+            data: await res.json(),
+          }))
+        );
 
-      const [customerData, leadData, salesData] = await Promise.all([
-        customerRes.json(),
-        leadRes.json(),
-        salesRes.json(),
-      ]);
-
-      if (customerRes.ok) {
-        setCustomers(getArray(customerData));
+        requests.push(
+          fetch(`${API}/sales`, { headers }).then(async (res) => ({
+            type: "sales",
+            ok: res.ok,
+            data: await res.json(),
+          }))
+        );
       }
 
-      if (leadRes.ok) {
-        setLeads(getArray(leadData));
-      }
+      requests.push(
+        fetch(`${API}/leads`, { headers }).then(async (res) => ({
+          type: "leads",
+          ok: res.ok,
+          data: await res.json(),
+        }))
+      );
 
-      if (salesRes.ok) {
-        setSales(getArray(salesData));
-      }
+      const results = await Promise.all(requests);
+
+      results.forEach((result) => {
+        if (!result.ok) return;
+
+        if (result.type === "customers") {
+          setCustomers(getArray(result.data));
+        }
+
+        if (result.type === "leads") {
+          setLeads(getArray(result.data));
+        }
+
+        if (result.type === "sales") {
+          setSales(getArray(result.data));
+        }
+      });
     } catch (error) {
       console.error("Unable to load CRM data:", error);
     } finally {
@@ -216,8 +289,10 @@ function App() {
   useEffect(() => {
     if (token) {
       fetchCRMData();
+    } else {
+      setLoading(false);
     }
-  }, [token]);
+  }, [token, normalizedRole]);
 
   // SAVE SETTINGS
   useEffect(() => {
@@ -235,7 +310,7 @@ function App() {
     );
   }, [notifications]);
 
-  // DASHBOARD CALCULATIONS
+  // TOTAL REVENUE
   const totalRevenue = useMemo(
     () =>
       sales.reduce(
@@ -247,34 +322,21 @@ function App() {
     [sales]
   );
 
-  const convertedLeads = leads.filter((lead) =>
-    String(lead.status || "")
-      .toLowerCase()
-      .includes("convert")
-  ).length;
-
+  // RECENT ACTIVITY
   const recentActivities = useMemo(() => {
     const items = [
       ...customers.map((item) => ({
-        title: `Customer: ${
-          item.name || item.customerName || "New customer"
-        }`,
+        title: `Customer: ${item.name || item.customerName || "New customer"}`,
         type: "Customer",
         date: item.createdAt || item.updatedAt,
       })),
-
       ...leads.map((item) => ({
-        title: `Lead: ${
-          item.name || item.leadName || "New lead"
-        }`,
+        title: `Lead: ${item.name || item.leadName || "New lead"}`,
         type: "Lead",
         date: item.createdAt || item.updatedAt,
       })),
-
       ...sales.map((item) => ({
-        title: `Sale: ${
-          item.name || item.product || item.item || "New sale"
-        }`,
+        title: `Sale: ${item.name || item.product || item.item || "New sale"}`,
         type: "Sale",
         date: item.createdAt || item.updatedAt,
       })),
@@ -291,36 +353,35 @@ function App() {
   // LOGIN
   const handleLogin = (loginData) => {
     const savedToken =
-      loginData?.token ||
-      loginData?.accessToken;
+      loginData?.token || loginData?.accessToken;
 
     const savedUser =
-      loginData?.user ||
-      loginData?.data?.user ||
-      {};
+      loginData?.user || loginData?.data?.user || {};
 
-    if (savedToken) {
-      localStorage.setItem("procrm-token", savedToken);
-      localStorage.setItem(
-        "procrm-user",
-        JSON.stringify(savedUser)
-      );
-
-      setToken(savedToken);
-      setUser(savedUser);
-
-      setCompanySettings((old) => ({
-        ...old,
-        adminName:
-          old.adminName && old.adminName !== "Admin"
-            ? old.adminName
-            : savedUser.name ||
-              savedUser.username ||
-              savedUser.email?.split("@")[0] ||
-              "Admin",
-        email: old.email || savedUser.email || "",
-      }));
+    if (!savedToken) {
+      console.error("Login token missing");
+      return;
     }
+
+    localStorage.setItem("procrm-token", savedToken);
+    localStorage.setItem(
+      "procrm-user",
+      JSON.stringify(savedUser)
+    );
+
+    setToken(savedToken);
+    setUser(savedUser);
+    setActivePage("Dashboard");
+
+    setCompanySettings((old) => ({
+      ...old,
+      adminName:
+        savedUser.name ||
+        savedUser.username ||
+        savedUser.email?.split("@")[0] ||
+        old.adminName,
+      email: savedUser.email || old.email,
+    }));
   };
 
   // LOGOUT
@@ -331,9 +392,14 @@ function App() {
     setToken(null);
     setUser({});
     setActivePage("Dashboard");
+
     setSearch("");
     setSearchResults([]);
     setNotificationsOpen(false);
+
+    setCustomers([]);
+    setLeads([]);
+    setSales([]);
   };
 
   // SETTINGS UPDATE
@@ -359,31 +425,25 @@ function App() {
     );
   };
 
-  // EXCEL EXPORT - PROFESSIONAL REPORT
+  // EXCEL EXPORT
   const exportExcel = async () => {
     setExporting("excel");
 
     try {
       const workbook = XLSX.utils.book_new();
-
       const reportDate = new Date().toLocaleDateString("en-IN");
 
       const formatDate = (date) => {
         if (!date) return "-";
 
-        const parsedDate = new Date(date);
+        const parsed = new Date(date);
 
-        return Number.isNaN(parsedDate.getTime())
+        return Number.isNaN(parsed.getTime())
           ? "-"
-          : parsedDate.toLocaleDateString("en-IN");
+          : parsed.toLocaleDateString("en-IN");
       };
 
-      const createReportSheet = (
-        title,
-        headers,
-        rows,
-        sheetName
-      ) => {
+      const createSheet = (title, headers, rows, sheetName) => {
         const data = [
           [title],
           [`Company: ${companyName}`],
@@ -394,21 +454,6 @@ function App() {
         ];
 
         const worksheet = XLSX.utils.aoa_to_sheet(data);
-
-        worksheet["!merges"] = [
-          {
-            s: { r: 0, c: 0 },
-            e: { r: 0, c: headers.length - 1 },
-          },
-          {
-            s: { r: 1, c: 0 },
-            e: { r: 1, c: headers.length - 1 },
-          },
-          {
-            s: { r: 2, c: 0 },
-            e: { r: 2, c: headers.length - 1 },
-          },
-        ];
 
         worksheet["!cols"] = headers.map((header, index) => {
           const values = rows.map((row) =>
@@ -425,12 +470,6 @@ function App() {
           };
         });
 
-        if (rows.length > 0) {
-          worksheet["!autofilter"] = {
-            ref: `A5:${XLSX.utils.encode_col(headers.length - 1)}${5 + rows.length}`,
-          };
-        }
-
         XLSX.utils.book_append_sheet(
           workbook,
           worksheet,
@@ -438,40 +477,38 @@ function App() {
         );
       };
 
-      // CUSTOMERS REPORT
-      createReportSheet(
-        "ProCRM 360 - Customers Report",
-        [
-          "Customer Name",
-          "Email Address",
-          "Phone Number",
-          "Company",
-          "Status",
-          "Created Date",
-        ],
-        customers.map((item) => [
-          item.name || item.customerName || "-",
-          item.email || "-",
-          item.phone || item.mobile || "-",
-          item.company || "-",
-          item.status || "-",
-          formatDate(item.createdAt),
-        ]),
-        "Customers Report"
-      );
+      if (hasAccess(["admin", "manager"])) {
+        createSheet(
+          "ProCRM 360 - Customers Report",
+          ["Customer Name", "Email", "Phone", "Company", "Status", "Created Date"],
+          customers.map((item) => [
+            item.name || item.customerName || "-",
+            item.email || "-",
+            item.phone || item.mobile || "-",
+            item.company || "-",
+            item.status || "-",
+            formatDate(item.createdAt),
+          ]),
+          "Customers"
+        );
 
-      // LEADS REPORT
-      createReportSheet(
+        createSheet(
+          "ProCRM 360 - Sales Report",
+          ["Product", "Customer", "Amount INR", "Status", "Sale Date"],
+          sales.map((item) => [
+            item.name || item.product || item.item || "-",
+            item.customerName || item.customer || "-",
+            Number(item.amount || item.price || item.total || 0),
+            item.status || item.paymentStatus || "-",
+            formatDate(item.date || item.createdAt),
+          ]),
+          "Sales"
+        );
+      }
+
+      createSheet(
         "ProCRM 360 - Leads Report",
-        [
-          "Lead Name",
-          "Email Address",
-          "Phone Number",
-          "Company",
-          "Source",
-          "Status",
-          "Created Date",
-        ],
+        ["Lead Name", "Email", "Phone", "Company", "Source", "Status", "Created Date"],
         leads.map((item) => [
           item.name || item.leadName || "-",
           item.email || "-",
@@ -481,34 +518,13 @@ function App() {
           item.status || "-",
           formatDate(item.createdAt),
         ]),
-        "Leads Report"
-      );
-
-      // SALES REPORT
-      createReportSheet(
-        "ProCRM 360 - Sales Report",
-        [
-          "Product / Service",
-          "Customer",
-          "Amount (INR)",
-          "Status",
-          "Sale Date",
-        ],
-        sales.map((item) => [
-          item.name || item.product || item.item || "-",
-          item.customerName || item.customer || "-",
-          Number(item.amount || item.price || item.total || 0),
-          item.status || item.paymentStatus || "-",
-          formatDate(item.date || item.createdAt),
-        ]),
-        "Sales Report"
+        "Leads"
       );
 
       XLSX.writeFile(
         workbook,
         "ProCRM-360-Professional-Report.xlsx"
       );
-
     } catch (error) {
       console.error("Excel export failed:", error);
       alert("Excel export failed. Please try again.");
@@ -535,28 +551,38 @@ function App() {
       );
 
       doc.setFontSize(11);
-      doc.text(
-        `Total Customers: ${customers.length}`,
-        14,
-        40
-      );
-      doc.text(`Total Leads: ${leads.length}`, 14, 47);
-      doc.text(`Total Sales: ${sales.length}`, 14, 54);
-      doc.text(
-        `Total Revenue: ${formatCurrency(totalRevenue)}`,
-        14,
-        61
-      );
+      doc.text(`Total Leads: ${leads.length}`, 14, 40);
 
-      autoTable(doc, {
-        startY: 70,
-        head: [["Customer Name", "Email", "Phone"]],
-        body: customers.map((item) => [
-          item.name || item.customerName || "-",
-          item.email || "-",
-          item.phone || item.mobile || "-",
-        ]),
-      });
+      if (hasAccess(["admin", "manager"])) {
+        doc.text(`Total Customers: ${customers.length}`, 14, 47);
+        doc.text(`Total Sales: ${sales.length}`, 14, 54);
+        doc.text(
+          `Total Revenue: ${formatCurrency(totalRevenue)}`,
+          14,
+          61
+        );
+
+        autoTable(doc, {
+          startY: 70,
+          head: [["Customer Name", "Email", "Phone"]],
+          body: customers.map((item) => [
+            item.name || item.customerName || "-",
+            item.email || "-",
+            item.phone || item.mobile || "-",
+          ]),
+        });
+
+        autoTable(doc, {
+          head: [["Product", "Amount", "Date"]],
+          body: sales.map((item) => [
+            item.name || item.product || item.item || "-",
+            item.amount || item.price || item.total || 0,
+            item.date
+              ? new Date(item.date).toLocaleDateString()
+              : "-",
+          ]),
+        });
+      }
 
       autoTable(doc, {
         head: [["Lead Name", "Email", "Status"]],
@@ -567,19 +593,7 @@ function App() {
         ]),
       });
 
-      autoTable(doc, {
-        head: [["Product", "Amount", "Date"]],
-        body: sales.map((item) => [
-          item.name || item.product || item.item || "-",
-          item.amount || item.price || item.total || 0,
-          item.date
-            ? new Date(item.date).toLocaleDateString()
-            : "-",
-        ]),
-      });
-
       doc.save("ProCRM-360-Report.pdf");
-
     } catch (error) {
       console.error("PDF export failed:", error);
       alert("PDF export failed. Please try again.");
@@ -597,26 +611,22 @@ function App() {
 
     const query = search.toLowerCase();
 
-    const results = [
+    const records = [
       ...customers.map((item) => ({
         name: item.name || item.customerName || "Customer",
         type: "Customers",
       })),
-
       ...leads.map((item) => ({
         name: item.name || item.leadName || "Lead",
         type: "Leads",
       })),
-
       ...sales.map((item) => ({
-        name:
-          item.name ||
-          item.product ||
-          item.item ||
-          "Sale",
+        name: item.name || item.product || item.item || "Sale",
         type: "Sales",
       })),
-    ].filter((item) =>
+    ];
+
+    const results = records.filter((item) =>
       item.name.toLowerCase().includes(query)
     );
 
@@ -624,15 +634,250 @@ function App() {
   }, [search, customers, leads, sales, token]);
 
   const openSearchResult = (page) => {
+    if (!allowedPages.includes(page)) return;
+
     setActivePage(page);
     setSearch("");
     setSearchOpen(false);
     setSidebarOpen(false);
   };
 
-  // PAGE ROUTING
+  // DASHBOARD
+  const renderDashboard = () => (
+    <div className="dashboard-page">
+      <div className="dashboard-welcome">
+        <div>
+          <span className="welcome-label">BUSINESS OVERVIEW</span>
+          <h1>Welcome back, {firstName} 👋</h1>
+          <p>Here's what's happening with your business today.</p>
+        </div>
+
+        <div className="welcome-company">
+          <Building2 size={20} />
+          <div>
+            <strong>{companyName}</strong>
+            <span>{companyLocation}</span>
+          </div>
+        </div>
+      </div>
+
+      <div className="dashboard-section-heading">
+        <div>
+          <h2>Business Overview</h2>
+          <p>Monitor your business performance</p>
+        </div>
+
+        <span className="live-status">
+          <span></span> Live overview
+        </span>
+      </div>
+
+      <div className="dashboard-stats">
+        {hasAccess(["admin", "manager"]) && (
+          <div className="dashboard-stat-card">
+            <div className="stat-top">
+              <span className="stat-icon purple">
+                <Users size={21} />
+              </span>
+              <span className="stat-trend">Customers</span>
+            </div>
+            <p>Total Customers</p>
+            <h2>{loading ? "..." : customers.length}</h2>
+            <span className="stat-description">
+              Customers in your CRM
+            </span>
+          </div>
+        )}
+
+        <div className="dashboard-stat-card">
+          <div className="stat-top">
+            <span className="stat-icon orange">
+              <Target size={21} />
+            </span>
+            <span className="stat-trend">Leads</span>
+          </div>
+          <p>Total Leads</p>
+          <h2>{loading ? "..." : leads.length}</h2>
+          <span className="stat-description">
+            Potential business opportunities
+          </span>
+        </div>
+
+        {hasAccess(["admin", "manager"]) && (
+          <>
+            <div className="dashboard-stat-card">
+              <div className="stat-top">
+                <span className="stat-icon green">
+                  <ShoppingCart size={21} />
+                </span>
+                <span className="stat-trend">Sales</span>
+              </div>
+              <p>Total Sales</p>
+              <h2>{loading ? "..." : sales.length}</h2>
+              <span className="stat-description">
+                Recorded transactions
+              </span>
+            </div>
+
+            <div className="dashboard-stat-card">
+              <div className="stat-top">
+                <span className="stat-icon blue">
+                  <IndianRupee size={21} />
+                </span>
+                <span className="stat-trend">
+                  <TrendingUp size={15} /> Revenue
+                </span>
+              </div>
+              <p>Total Revenue</p>
+              <h2 className="revenue-value">
+                {loading ? "..." : formatCurrency(totalRevenue)}
+              </h2>
+              <span className="stat-description">
+                Revenue from recorded sales
+              </span>
+            </div>
+          </>
+        )}
+      </div>
+
+      <div className="dashboard-content-grid">
+        <div className="dashboard-panel activity-panel">
+          <div className="panel-heading">
+            <div>
+              <h3>Recent Activity</h3>
+              <p>Your latest CRM updates</p>
+            </div>
+
+            {hasAccess(["admin", "manager"]) && (
+              <button
+                className="text-action"
+                onClick={() => setActivePage("Activity Logs")}
+              >
+                View all <ChevronRight size={16} />
+              </button>
+            )}
+          </div>
+
+          {loading ? (
+            <p className="empty-message">Loading activities...</p>
+          ) : recentActivities.length === 0 ? (
+            <div className="empty-state">
+              <Activity size={28} />
+              <strong>No activity yet</strong>
+              <p>Your recent updates will appear here.</p>
+            </div>
+          ) : (
+            <div className="activity-list">
+              {recentActivities.map((item, index) => (
+                <div className="activity-row" key={index}>
+                  <span className="activity-icon">
+                    {item.type === "Customer" ? (
+                      <Users size={17} />
+                    ) : item.type === "Lead" ? (
+                      <Target size={17} />
+                    ) : (
+                      <ShoppingCart size={17} />
+                    )}
+                  </span>
+
+                  <div className="activity-details">
+                    <strong>{item.title}</strong>
+                    <span>{item.type}</span>
+                  </div>
+
+                  <span className="activity-date">
+                    <Clock size={13} />
+                    {item.date
+                      ? new Date(item.date).toLocaleDateString()
+                      : "Recently"}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div className="dashboard-panel quick-panel">
+          <div className="panel-heading">
+            <div>
+              <h3>Quick Actions</h3>
+              <p>Manage your workspace</p>
+            </div>
+          </div>
+
+          {[
+            {
+              title: "Manage Customers",
+              desc: "View and manage customers",
+              page: "Customers",
+              icon: <UserPlus size={19} />,
+              color: "purple",
+              roles: ["admin", "manager"],
+            },
+            {
+              title: "Manage Leads",
+              desc: "Track your opportunities",
+              page: "Leads",
+              icon: <Target size={19} />,
+              color: "orange",
+              roles: ["admin", "manager", "employee"],
+            },
+            {
+              title: "Manage Sales",
+              desc: "Review sales records",
+              page: "Sales",
+              icon: <ShoppingCart size={19} />,
+              color: "green",
+              roles: ["admin", "manager"],
+            },
+            {
+              title: "View Analytics",
+              desc: "Explore business insights",
+              page: "Analytics",
+              icon: <ChartNoAxesCombined size={19} />,
+              color: "blue",
+              roles: ["admin", "manager"],
+            },
+          ]
+            .filter((action) => hasAccess(action.roles))
+            .map((action) => (
+              <button
+                className="quick-action"
+                key={action.page}
+                onClick={() => setActivePage(action.page)}
+              >
+                <span className={`quick-icon ${action.color}`}>
+                  {action.icon}
+                </span>
+
+                <span>
+                  <strong>{action.title}</strong>
+                  <small>{action.desc}</small>
+                </span>
+
+                <ChevronRight size={17} />
+              </button>
+            ))}
+        </div>
+      </div>
+
+      <div className="dashboard-footer">
+        <span>© 2026 ProCRM-360</span>
+        <span>Smart business management workspace</span>
+      </div>
+    </div>
+  );
+
+  // PAGE RENDERING
   const renderPage = () => {
+    if (!allowedPages.includes(activePage)) {
+      return <div className="empty-state">Access denied.</div>;
+    }
+
     switch (activePage) {
+      case "Dashboard":
+        return renderDashboard();
+
       case "Customers":
         return <Customers />;
 
@@ -648,6 +893,12 @@ function App() {
       case "Activity Logs":
         return <ActivityLogs />;
 
+      case "Email Logs":
+        return <EmailLogs />;
+
+      case "User Management":
+        return <UsersPage />;
+
       case "Settings":
         return (
           <SettingsPage
@@ -659,267 +910,7 @@ function App() {
         return <Notifications />;
 
       default:
-        return (
-          <div className="dashboard-page">
-
-            <div className="dashboard-welcome">
-              <div>
-                <span className="welcome-label">
-                  BUSINESS OVERVIEW
-                </span>
-
-                <h1>Welcome back, {firstName} 👋</h1>
-
-                <p>
-                  Here's what's happening with your business today.
-                </p>
-              </div>
-
-              <div className="welcome-company">
-                <Building2 size={20} />
-
-                <div>
-                  <strong>{companyName}</strong>
-                  <span>{companyLocation}</span>
-                </div>
-              </div>
-            </div>
-
-            <div className="dashboard-section-heading">
-              <div>
-                <h2>Business Overview</h2>
-                <p>Monitor your business performance</p>
-              </div>
-
-              <span className="live-status">
-                <span></span> Live overview
-              </span>
-            </div>
-
-            <div className="dashboard-stats">
-
-              <div className="dashboard-stat-card">
-                <div className="stat-top">
-                  <span className="stat-icon purple">
-                    <Users size={21} />
-                  </span>
-
-                  <span className="stat-trend">
-                    <ArrowUpRight size={15} /> Customers
-                  </span>
-                </div>
-
-                <p>Total Customers</p>
-                <h2>{loading ? "..." : customers.length}</h2>
-
-                <span className="stat-description">
-                  Customers in your CRM
-                </span>
-              </div>
-
-              <div className="dashboard-stat-card">
-                <div className="stat-top">
-                  <span className="stat-icon orange">
-                    <Target size={21} />
-                  </span>
-
-                  <span className="stat-trend">
-                    <ArrowUpRight size={15} /> Leads
-                  </span>
-                </div>
-
-                <p>Total Leads</p>
-                <h2>{loading ? "..." : leads.length}</h2>
-
-                <span className="stat-description">
-                  Potential business opportunities
-                </span>
-              </div>
-
-              <div className="dashboard-stat-card">
-                <div className="stat-top">
-                  <span className="stat-icon green">
-                    <ShoppingCart size={21} />
-                  </span>
-
-                  <span className="stat-trend">
-                    <ArrowUpRight size={15} /> Sales
-                  </span>
-                </div>
-
-                <p>Total Sales</p>
-                <h2>{loading ? "..." : sales.length}</h2>
-
-                <span className="stat-description">
-                  Recorded transactions
-                </span>
-              </div>
-
-              <div className="dashboard-stat-card">
-                <div className="stat-top">
-                  <span className="stat-icon blue">
-                    <IndianRupee size={21} />
-                  </span>
-
-                  <span className="stat-trend">
-                    <TrendingUp size={15} /> Revenue
-                  </span>
-                </div>
-
-                <p>Total Revenue</p>
-
-                <h2 className="revenue-value">
-                  {loading ? "..." : formatCurrency(totalRevenue)}
-                </h2>
-
-                <span className="stat-description">
-                  Revenue from recorded sales
-                </span>
-              </div>
-
-            </div>
-
-            <div className="dashboard-content-grid">
-
-              <div className="dashboard-panel activity-panel">
-                <div className="panel-heading">
-                  <div>
-                    <h3>Recent Activity</h3>
-                    <p>Your latest CRM updates</p>
-                  </div>
-
-                  <button
-                    className="text-action"
-                    onClick={() => setActivePage("Activity Logs")}
-                  >
-                    View all <ChevronRight size={16} />
-                  </button>
-                </div>
-
-                {loading ? (
-                  <p className="empty-message">
-                    Loading activities...
-                  </p>
-                ) : recentActivities.length === 0 ? (
-                  <div className="empty-state">
-                    <Activity size={28} />
-                    <strong>No activity yet</strong>
-                    <p>Your recent updates will appear here.</p>
-                  </div>
-                ) : (
-                  <div className="activity-list">
-                    {recentActivities.map((item, index) => (
-                      <div className="activity-row" key={index}>
-                        <span className="activity-icon">
-                          {item.type === "Customer" ? (
-                            <Users size={17} />
-                          ) : item.type === "Lead" ? (
-                            <Target size={17} />
-                          ) : (
-                            <ShoppingCart size={17} />
-                          )}
-                        </span>
-
-                        <div className="activity-details">
-                          <strong>{item.title}</strong>
-                          <span>{item.type}</span>
-                        </div>
-
-                        <span className="activity-date">
-                          <Clock size={13} />
-
-                          {item.date
-                            ? new Date(item.date).toLocaleDateString()
-                            : "Recently"}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-
-              <div className="dashboard-panel quick-panel">
-                <div className="panel-heading">
-                  <div>
-                    <h3>Quick Actions</h3>
-                    <p>Manage your workspace</p>
-                  </div>
-                </div>
-
-                <button
-                  className="quick-action"
-                  onClick={() => setActivePage("Customers")}
-                >
-                  <span className="quick-icon purple">
-                    <UserPlus size={19} />
-                  </span>
-
-                  <span>
-                    <strong>Manage Customers</strong>
-                    <small>View and manage customers</small>
-                  </span>
-
-                  <ChevronRight size={17} />
-                </button>
-
-                <button
-                  className="quick-action"
-                  onClick={() => setActivePage("Leads")}
-                >
-                  <span className="quick-icon orange">
-                    <Target size={19} />
-                  </span>
-
-                  <span>
-                    <strong>Manage Leads</strong>
-                    <small>Track your opportunities</small>
-                  </span>
-
-                  <ChevronRight size={17} />
-                </button>
-
-                <button
-                  className="quick-action"
-                  onClick={() => setActivePage("Sales")}
-                >
-                  <span className="quick-icon green">
-                    <ShoppingCart size={19} />
-                  </span>
-
-                  <span>
-                    <strong>Manage Sales</strong>
-                    <small>Review sales records</small>
-                  </span>
-
-                  <ChevronRight size={17} />
-                </button>
-
-                <button
-                  className="quick-action"
-                  onClick={() => setActivePage("Analytics")}
-                >
-                  <span className="quick-icon blue">
-                    <ChartNoAxesCombined size={19} />
-                  </span>
-
-                  <span>
-                    <strong>View Analytics</strong>
-                    <small>Explore business insights</small>
-                  </span>
-
-                  <ChevronRight size={17} />
-                </button>
-              </div>
-
-            </div>
-
-            <div className="dashboard-footer">
-              <span>© 2026 ProCRM-360</span>
-              <span>Smart business management workspace</span>
-            </div>
-
-          </div>
-        );
+        return renderDashboard();
     }
   };
 
@@ -929,7 +920,6 @@ function App() {
 
   return (
     <div className="app-container">
-
       {sidebarOpen && (
         <div
           className="sidebar-overlay"
@@ -937,16 +927,16 @@ function App() {
         />
       )}
 
-      {/* SIDEBAR */}
       <aside className={`sidebar ${sidebarOpen ? "sidebar-open" : ""}`}>
-
         <div className="sidebar-brand">
           <div className="brand-logo">
             <ChartNoAxesCombined size={24} />
           </div>
 
           <div className="brand-text">
-            <strong>ProCRM<span>-360</span></strong>
+            <strong>
+              ProCRM<span>-360</span>
+            </strong>
             <small>BUSINESS MANAGEMENT</small>
           </div>
 
@@ -969,40 +959,39 @@ function App() {
           </div>
         </div>
 
-        <div className="sidebar-menu-label">
-          WORKSPACE
-        </div>
+        <div className="sidebar-menu-label">WORKSPACE</div>
 
         <nav className="sidebar-nav">
-          {menuItems.map((item) => {
-            const Icon = item.icon;
+          {menuItems
+            .filter((item) => hasAccess(item.roles))
+            .map((item) => {
+              const Icon = item.icon;
 
-            return (
-              <button
-                key={item.name}
-                className={`nav-item ${
-                  activePage === item.name ? "active" : ""
-                }`}
-                onClick={() => {
-                  setActivePage(item.name);
-                  setSidebarOpen(false);
-                }}
-              >
-                <Icon size={19} />
-                <span>{item.name}</span>
+              return (
+                <button
+                  key={item.name}
+                  className={`nav-item ${
+                    activePage === item.name ? "active" : ""
+                  }`}
+                  onClick={() => {
+                    setActivePage(item.name);
+                    setSidebarOpen(false);
+                  }}
+                >
+                  <Icon size={19} />
+                  <span>{item.name}</span>
 
-                {activePage === item.name && (
-                  <ChevronRight
-                    size={16}
-                    className="nav-arrow"
-                  />
-                )}
-              </button>
-            );
-          })}
+                  {activePage === item.name && (
+                    <ChevronRight
+                      size={16}
+                      className="nav-arrow"
+                    />
+                  )}
+                </button>
+              );
+            })}
         </nav>
 
-        {/* SIDEBAR USER */}
         <div className="sidebar-bottom">
           <div className="sidebar-user">
             <div className="user-avatar">
@@ -1023,15 +1012,10 @@ function App() {
             <span>Sign out</span>
           </button>
         </div>
-
       </aside>
 
-      {/* MAIN CONTENT */}
       <main className="main-content">
-
-        {/* TOPBAR */}
         <header className="topbar">
-
           <div className="topbar-left">
             <button
               className="mobile-menu-button"
@@ -1048,8 +1032,6 @@ function App() {
           </div>
 
           <div className="topbar-right">
-
-            {/* GLOBAL SEARCH */}
             <div className="global-search">
               <Search size={18} />
 
@@ -1095,7 +1077,6 @@ function App() {
               )}
             </div>
 
-            {/* NOTIFICATIONS */}
             <button
               className="topbar-icon-button notification-button"
               onClick={() => {
@@ -1105,7 +1086,6 @@ function App() {
               title="Notifications"
             >
               <Bell size={20} />
-
               {unreadCount > 0 && (
                 <span className="notification-dot">
                   {unreadCount}
@@ -1113,7 +1093,6 @@ function App() {
               )}
             </button>
 
-            {/* PROFILE */}
             <div className="topbar-profile">
               <div className="profile-avatar">
                 {displayName.charAt(0).toUpperCase()}
@@ -1125,31 +1104,31 @@ function App() {
               </div>
             </div>
 
-            {/* EXPORT BUTTONS */}
-            <button
-              className="export-button excel-button"
-              onClick={exportExcel}
-              disabled={!!exporting}
-            >
-              <Download size={16} />
-              {exporting === "excel" ? "Exporting..." : "Excel"}
-            </button>
+            {hasAccess(["admin", "manager"]) && (
+              <>
+                <button
+                  className="export-button excel-button"
+                  onClick={exportExcel}
+                  disabled={!!exporting}
+                >
+                  <Download size={16} />
+                  {exporting === "excel" ? "Exporting..." : "Excel"}
+                </button>
 
-            <button
-              className="export-button pdf-button"
-              onClick={exportPDF}
-              disabled={!!exporting}
-            >
-              <FileText size={16} />
-              {exporting === "pdf" ? "Exporting..." : "PDF"}
-            </button>
-
+                <button
+                  className="export-button pdf-button"
+                  onClick={exportPDF}
+                  disabled={!!exporting}
+                >
+                  <FileText size={16} />
+                  {exporting === "pdf" ? "Exporting..." : "PDF"}
+                </button>
+              </>
+            )}
           </div>
 
-          {/* NOTIFICATION DROPDOWN */}
           {notificationsOpen && (
             <div className="notification-dropdown">
-
               <div className="notification-heading">
                 <strong>Notifications</strong>
 
@@ -1189,24 +1168,18 @@ function App() {
                   </button>
                 ))
               )}
-
             </div>
           )}
-
         </header>
 
-        {/* PAGE CONTENT */}
         <div
           className="page-content"
           onClick={() => {
-            if (searchOpen) {
-              setSearchOpen(false);
-            }
+            if (searchOpen) setSearchOpen(false);
           }}
         >
           {renderPage()}
         </div>
-
       </main>
     </div>
   );

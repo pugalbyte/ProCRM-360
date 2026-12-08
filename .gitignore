@@ -11,3 +11,6 @@ build/
 coverage/
 
 *.log
+
+backend/resetAdminPassword.js
+backend/resetPassword.js
