@@ -20,6 +20,7 @@ router.get(
 
       res.status(200).json(emails);
     } catch (error) {
+      console.error("Email logs fetch error:", error);
       res.status(500).json({
         message: "Failed to fetch email logs",
       });
@@ -27,42 +28,44 @@ router.get(
   }
 );
 
-// SEND REAL EMAIL AND SAVE LOG
+// SEND EMAIL
 router.post(
   "/",
   authMiddleware,
   allowRoles("Admin", "Manager"),
   async (req, res) => {
-    try {
-      const { recipient, subject, message } = req.body;
+    const { recipient, subject, message } = req.body;
 
-      if (!recipient || !subject || !message) {
-        return res.status(400).json({
-          message: "Recipient, subject and message are required",
-        });
-      }
+    if (!recipient || !subject || !message) {
+      return res.status(400).json({
+        message: "Recipient, subject and message are required",
+      });
+    }
+
+    try {
+      await transporter.sendMail({
+        from: process.env.SMTP_FROM,
+        to: recipient,
+        subject,
+        text: message,
+      });
+
+      const email = await EmailLog.create({
+        recipient,
+        subject,
+        message,
+        status: "Sent",
+        sentBy: req.user.id,
+      });
+
+      return res.status(201).json({
+        message: "Email sent successfully!",
+        email,
+      });
+    } catch (error) {
+      console.error("SMTP EMAIL ERROR:", error);
 
       try {
-        await transporter.sendMail({
-          from: process.env.SMTP_FROM,
-          to: recipient,
-          subject: subject,
-          text: message,
-        });
-
-        const email = await EmailLog.create({
-          recipient,
-          subject,
-          message,
-          status: "Sent",
-          sentBy: req.user.id,
-        });
-
-        return res.status(201).json({
-          message: "Email sent successfully!",
-          email,
-        });
-      } catch (sendError) {
         const email = await EmailLog.create({
           recipient,
           subject,
@@ -72,14 +75,16 @@ router.post(
         });
 
         return res.status(502).json({
-          message: "Email sending failed. Check SMTP settings.",
+          message: "Email sending failed. Check Render Logs.",
           email,
         });
+      } catch (logError) {
+        console.error("EMAIL LOG SAVE ERROR:", logError);
+
+        return res.status(500).json({
+          message: "Email failed and log could not be saved.",
+        });
       }
-    } catch (error) {
-      res.status(500).json({
-        message: "Email operation failed",
-      });
     }
   }
 );
